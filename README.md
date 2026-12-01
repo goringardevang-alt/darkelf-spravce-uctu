@@ -38,7 +38,7 @@ pod „Check for updates".
 | DEky | DE-kredity vládce |
 | Služby | koupené služby jako malé ikonky; najetím myší název a platnost. Když službě zbývá 28 dní a méně, má oranžový rámeček, při 14 dnech a méně červený |
 | Hrdinové | počet hrdinů, i těch v pekle |
-| Odehráno | zaškrtáváš sám, o půlnoci se odškrtne |
+| Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané, o půlnoci se odškrtne |
 | Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize ten den přibyl komentář |
 | Stav k | kdy se údaje naposledy přečetly |
 

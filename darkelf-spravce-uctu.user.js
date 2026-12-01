@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.30
+// @version      1.31
 // @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště Tampermonkey.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
@@ -17,7 +17,7 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.30
+// Dark Elf - Správce účtů v1.31
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -173,6 +173,8 @@
         ['odehrano', 'Odehráno', 'Zaškrtáváš sám, o půlnoci se odškrtne'],
     ];
 
+    const PODKLAD_ODEHRANO = 'rgba(40, 150, 50, 0.15)';
+
     const POCET_SLOUPCU = 1 + SLOUPCE.length + ZASKRT.length + 3;
     const dnesKlic = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 
@@ -276,11 +278,13 @@
     const ligaRadku = s => (s.mimoLigu ? 'v pekle' : (s.liga == null || s.liga === '' ? '' : String(s.liga)));
     const mojeUcty = () => ucty.filter(u => !u.cizi);
 
+    const odehranoDnes = (zaskrt, id) => ((zaskrt || {})[id] || {}).odehrano === dnesKlic();
     function poradiMych() {
         const m = mojeUcty();
         if (rezimUprav) return m;
-        const st = cti(K_STAVY, {});
-        return m.slice().sort((a, b) => ((st[a.id] || {}).mimoLigu ? 1 : 0) - ((st[b.id] || {}).mimoLigu ? 1 : 0));
+        const st = cti(K_STAVY, {}), zs = cti(K_ZASKRT, {});
+        const skupina = u => (st[u.id] || {}).mimoLigu ? 2 : odehranoDnes(zs, u.id) ? 1 : 0;
+        return m.slice().sort((a, b) => skupina(a) - skupina(b));
     }
 
     function posbirejHromadne() {
@@ -489,6 +493,8 @@
             ['Stav k', 'Kdy se údaje naposledy přečetly (po přihlášení nebo ve hře)'], ['']]
             .forEach(([t, title]) => { const td = h2.insertCell(); td.textContent = t; if (title) td.title = title; td.style.height = '30px'; });
 
+        h2.cells[1].style.width = '52px';
+
         h2.lastChild.append(hraBtn(rezimUprav ? 'Hotovo' : '✎', { id: 'de_su_rezim',
             title: rezimUprav ? 'Uložit a skončit s úpravami' : 'Změnit hesla a pořadí účtů',
             onclick: prepniRezim }));
@@ -500,6 +506,14 @@
         poradi.forEach((u, i) => {
             if (rezimUprav) { radekHromadny(tb, u, i, poradi.length); return; }
             if (vPekle(u) && !pekloOtevrene) return;
+
+            if (vPekle(u) && i > 0 && !vPekle(poradi[i - 1])) {
+                const mez = tb.insertRow();
+                mez.className = 'de_su_mezera';
+                const td = mez.insertCell();
+                td.colSpan = POCET_SLOUPCU;
+                td.style.cssText = 'height:6px;padding:0;border:0;background:#1a0a04';
+            }
             if (upravuji === u.id && !upravujiCizi) { radekUprav(tb, u); return; }
             const s = stavy[u.id] || {};
             const tr = tb.insertRow();
@@ -539,6 +553,8 @@
                     const z = cti(K_ZASKRT, {});
                     z[u.id] = Object.assign({}, z[u.id], { [k]: ch.checked ? dnesKlic() : '' });
                     pis(K_ZASKRT, z);
+
+                    vykresliUcty();
                 };
                 td.append(ch);
             });
@@ -555,6 +571,11 @@
             c.append(hraBtn('Přihlásit', { className: 'butt_min de_su_login', disabled: !u.heslo,
                 title: u.heslo ? 'Přihlásí tenhle účet v této kartě (ostatní karty hry ho po obnovení převezmou taky)'
                     : 'Účet nemá uložené heslo — doplň ho tužkou v záhlaví.', onclick: () => prihlas(u.id) }));
+
+            if (odehranoDnes(zaskrt, u.id)) {
+                tr.classList.add('de_su_odehrany');
+                [].forEach.call(tr.cells, td => { td.style.backgroundColor = PODKLAD_ODEHRANO; });
+            }
         });
         if (upravuji === '' && !upravujiCizi) radekUprav(tb, null);
         else if (!poradi.length) {

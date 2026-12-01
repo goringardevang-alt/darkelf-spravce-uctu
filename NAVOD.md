@@ -35,7 +35,9 @@ uložená hesla. Stejné jméno podruhé přidat nejde.
 6. **Služby**: koupené služby vládce jako malé ikonky. Po najetí myší uvidíš název
    a konec platnosti. **Oranžový rámeček** = zbývá 28 dní a méně, **červený** = 14 a méně
    (na obrázku má Aldaron jednu službu s oranžovým a jednu s červeným rámečkem).
-7. **Odehráno**: zaškrtáváš si sám, třeba když máš na účtu odehráno. O půlnoci se odškrtne.
+7. **Odehráno**: zaškrtáváš si sám, když máš na účtu odehráno. Řádek dostane zelený nádech a sjede
+   pod účty, které odehrané nemáš, takže nahoře zůstane jen to, co tě ještě čeká (na obrázku Aldaron).
+   Mezi sebou drží odehrané i neodehrané tvoje pořadí. O půlnoci se odškrtne a všechno je zase nahoře.
 8. **Pošta**: obálka a počet nepřečtených zpráv. Pošta se kvůli tomu **neotvírá**, takže se ti
    nic „nepřečte". Ikona **pírka** vedle znamená, že k lize toho účtu dnes přibyl komentář.
    Zmizí další den, přečtení se nehlídá.
@@ -50,7 +52,8 @@ a **Stav k**, tedy kdy se údaje naposledy přečetly.
 - **červená**: dohraná liga,
 - běžná barva: běžící liga,
 - **šedá**: údaje jsou z minulého dne a můžou být staré (Durin VI),
-- **světle zelené jméno**: účet, na který ses přihlásil naposledy.
+- **světle zelené jméno**: účet, na který ses přihlásil naposledy,
+- **zelený nádech celého řádku**: dnes odehráno.
 
 Šedě pod jménem je jméno ve hře, když se liší od přihlašovacího. Najetím myší na jméno
 uvidíš vládce.
@@ -89,7 +92,8 @@ Jméno účtu se tu nemění. Na přejmenování účet smaž a přidej znovu.
 ## 5. Účty v pekle
 
 Účty, které teď nehrají v žádné lize, spadnou na konec tabulky a jsou ve výchozím stavu
-**schované**. Tlačítko **▸ V pekle (2)** v patičce je ukáže, **▾** je zase schová. Skript si
+**schované**. Tlačítko **▸ V pekle (2)** v patičce je ukáže (od ostatních je odděluje tmavý pruh),
+**▾** je zase schová. Skript si
 pamatuje, jak to bylo naposledy. V úpravách (✎) jsou vidět vždycky, aby šly přeřadit.
 
 ## 6. Další účty
