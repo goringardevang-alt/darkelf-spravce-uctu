@@ -23,6 +23,8 @@ kliknutím se na něj přihlásíš.
 **Aktualizace si Tampermonkey stahuje sám.** Ručně je najdeš v Tampermonkey u skriptu
 pod „Check for updates".
 
+**Podrobný návod s obrázky: [NAVOD.md](NAVOD.md).**
+
 ## Co v tabulce uvidíš
 
 | Sloupec | Co znamená |

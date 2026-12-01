@@ -1,0 +1,137 @@
+# Návod — Správce účtů
+
+> Návod je napsaný podle zdrojového kódu skriptu. Obrázky jsou vygenerované ze skutečného
+> skriptu nad **vymyšlenými účty** (Aldaron, Belegar…), takže čísla v nich jsou jen ukázka.
+
+Instalace je v [README](README.md). Tabulka se objeví na stránce se seznamem lig
+(`ligy.asp`), nad herním přihlášením.
+
+## 1. První účet
+
+![Přidání účtu](obrazky/pridani.png)
+
+Klikni na **+ Přidat účet**. Na konci tabulky přibude řádek:
+
+1. **jméno** účtu, tedy přihlašovací jméno jako do hry,
+2. **heslo**. Když máš heslo hry uložené v prohlížeči, prohlížeč ho nabídne. Pokud
+   vyplní jen heslo a jméno dá do herního políčka Jméno pod tabulkou, skript si ho odtamtud převezme,
+3. **Uložit** (nebo Enter),
+4. **Zpět** (nebo Escape) zahodí rozepsané.
+
+Po uložení se stránka sama obnoví. Jinak by prohlížeč u dalšího účtu přestal nabízet
+uložená hesla. Stejné jméno podruhé přidat nejde.
+
+> ⚠️ Hesla leží v úložišti Tampermonkey **čitelně**. Víc v README.
+
+## 2. Tabulka
+
+![Tabulka Moje účty](obrazky/prehled.png)
+
+1. **+ Přidat účet** (kapitola 1)
+2. **Načíst data**: postupně se přihlásí na všechny účty s heslem a obnoví jejich údaje (kapitola 3)
+3. **V pekle**: ukáže nebo schová účty, které teď nehrají v žádné lize (kapitola 5)
+4. **✎**: úpravy hesel a pořadí (kapitola 4)
+5. **Přihlásit**: přihlásí tenhle účet (kapitola 3). Šedé tlačítko = účet nemá heslo.
+6. **Služby**: koupené služby vládce jako malé ikonky. Po najetí myší uvidíš název
+   a konec platnosti. **Oranžový rámeček** = zbývá 28 dní a méně, **červený** = 14 a méně
+   (na obrázku má Aldaron jednu službu s oranžovým a jednu s červeným rámečkem).
+7. **Odehráno**: zaškrtáváš si sám, třeba když máš na účtu odehráno. O půlnoci se odškrtne.
+8. **Pošta**: obálka a počet nepřečtených zpráv. Pošta se kvůli tomu **neotvírá**, takže se ti
+   nic „nepřečte". Ikona **pírka** vedle znamená, že k lize toho účtu dnes přibyl komentář.
+   Zmizí další den, přečtení se nehlídá.
+9. **Další účty**: druhá tabulka na účty spoluhráčů (kapitola 6)
+
+Ostatní sloupce: **Liga** a **Den** (účet mimo ligu je „v pekle"), **Kola** odehraná / celková
+jako v liště hry, **Zlato**, **Mana**, **DEky** (DE-kredity vládce), **Hrdinové** (i ti v pekle)
+a **Stav k**, tedy kdy se údaje naposledy přečetly.
+
+**Barvy řádků:**
+- **zelená**: nová liga (na obrázku Belegar II v 2C),
+- **červená**: dohraná liga,
+- běžná barva: běžící liga,
+- **šedá**: údaje jsou z minulého dne a můžou být staré (Durin VI),
+- **světle zelené jméno**: účet, na který ses přihlásil naposledy.
+
+Šedě pod jménem je jméno ve hře, když se liší od přihlašovacího. Najetím myší na jméno
+uvidíš vládce.
+
+**Řádek pod tabulkou** („Poslední zápis údajů…") říká, kdy a ke kterému účtu se naposledy
+zapsaly údaje. Když u účtu něco chybí, tady bývá proč.
+
+## 3. Přihlásit a Načíst data
+
+**Přihlásit** odešle stejný formulář jako herní přihlášení. Hra bere poslední přihlášení
+v celém prohlížeči, takže ostatní karty hry po obnovení převezmou nový účet taky.
+
+**Načíst data** se postupně přihlásí na všechny tvé účty s heslem. Po každém přihlášení
+počká, až se načtou údaje, a pak pokračuje dalším. Na stránce po přihlášení u toho vpravo
+nahoře běží kolečko s „Načítám účet 2 z 4". Na konci skončí zpátky na seznamu lig,
+přihlášený **posledním** účtem. Na ten původní se nevrací, přihlas si ho tlačítkem.
+Účty z tabulky Další účty se nenačítají.
+
+Když řetěz přerušíš (Zpět, zavřená karta), sám se znovu nerozjede. Tabulka jen ohlásí,
+kolik účtů zbývalo.
+
+## 4. Úpravy a pořadí
+
+![Hromadné úpravy](obrazky/upravy.png)
+
+Tlačítko **✎** v záhlaví přepne celou tabulku do úprav:
+
+1. **▲ ▼** posouvají účet o řádek. Pořadí v tabulce je tvoje ruční,
+2. **Heslo**: nové heslo. Prázdné = heslo se nemění. Do políčka napřed klikni, teprve pak
+   ti prohlížeč nabídne uložená hesla,
+3. **Smazat** smaže účet i s heslem a údaji. Ptá se dvakrát („Opravdu?"),
+4. **Hotovo** (nebo Enter či Escape) uloží a skončí.
+
+Jméno účtu se tu nemění. Na přejmenování účet smaž a přidej znovu.
+
+## 5. Účty v pekle
+
+Účty, které teď nehrají v žádné lize, spadnou na konec tabulky a jsou ve výchozím stavu
+**schované**. Tlačítko **▸ V pekle (2)** v patičce je ukáže, **▾** je zase schová. Skript si
+pamatuje, jak to bylo naposledy. V úpravách (✎) jsou vidět vždycky, aby šly přeřadit.
+
+## 6. Další účty
+
+![Další účty](obrazky/dalsi-ucty.png)
+
+Rozbalovací tabulka na účty spoluhráčů, za které občas odehraješ. Má jiné sloupce:
+login, jméno ve hře, aliance, liga, zlato, mana, **SK** (síla kouzla) a **Kouzla**
+(seslaná / denní limit).
+
+1. **V pekle** rozbalené, takže jsou vidět i Elwing a Faramir,
+2. **hvězdička**: oblíbený účet. Oblíbené jsou nahoře, ostatní podle posledního přihlášení,
+3. **filtr textem**: login, jméno ve hře nebo aliance,
+4. **jen oblíbené**,
+5. **Liga**: zaškrtni ligy, které chceš vidět. Nic zaškrtnutého = všechny. Nabízejí se jen
+   ligy, ve kterých nějaký účet z téhle tabulky je,
+6. **✎** u řádku: změnit jméno nebo heslo, smazat.
+
+Údaje se zapíšou, jen když se na ten účet přihlásíš. **Načíst data** je neobnovuje.
+
+> ⚠️ Tady ukládáš **hesla cizích lidí**, a to čitelně. Domluv se s nimi.
+
+## 7. Kdy se údaje obnovují
+
+- **po přihlášení** (stránka hned po přihlášení): liga, den, vládce, DEky, služby, hrdinové,
+  pošta, komentáře k lize, a když účet v lize hraje, i zlato, mana, kola, aliance, SK a kouzla,
+- **ve hře** z horní lišty: zlato, mana, kola a pošta při každé změně. DEky, služby a hrdinové
+  jednou po vstupu do hry, SK a kouzla, kdykoli otevřeš Magii.
+
+Liga a den se ve hře neobnovují, berou se z přihlášení. S nainstalovaným
+**Dark Elf - Core Utils** se obnoví i ve hře.
+
+**Komu údaje patří:** účtu, kterým ses před chvílí přihlásil (tabulkou nebo herním
+formulářem na seznamu lig), nebo účtu se stejným jménem nebo číslem hráče. Když se to
+poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen **pozoruješ**
+(klik na ligu v pyramidě).
+
+## 8. Bezpečnost
+
+- Hesla jsou v úložišti Tampermonkey čitelně. Herní stránka k nim nemá přístup, kdokoli
+  s přístupem k tvému prohlížeči ano.
+- Skript sám odesílá jen **přihlášení**, a to po kliknutí na Přihlásit nebo v řetězu
+  Načíst data. Nic jiného ve hře nepotvrzuje a nic neposílá mimo hru.
+- Nikdy neotevírá stránky jednotlivých zemí, takže ti nepřepne „aktuální zem" ve hře.
+- Úložiště Tampermonkey se nesynchronizuje: na každém počítači zadáváš účty zvlášť.
