@@ -1,0 +1,79 @@
+# Dark Elf — Správce účtů
+
+Userscript pro [darkelf.cz](https://www.darkelf.cz). Na stránce se seznamem lig (`ligy.asp`)
+ti nad přihlášením ukáže tabulku všech tvých účtů. U každého vidíš, jak na tom je, a jedním
+kliknutím se na něj přihlásíš.
+
+> ## ⚠️ Hesla se ukládají čitelně
+> Jména a hesla účtů skript ukládá do úložiště Tampermonkey **v čitelné podobě, nešifrovaně**.
+> Herní stránka k nim přístup nemá, ale kdo se dostane k tvému prohlížeči (nebo k exportu
+> z Tampermonkey), ty hesla přečte.
+>
+> V tabulce **Další účty** ukládáš hesla **cizích lidí**. Rozmysli si, jestli to chceš a jestli
+> s tím souhlasí.
+>
+> Úložiště Tampermonkey se mezi počítači nesynchronizuje, takže na každém počítači zadáváš účty zvlášť.
+
+## Instalace
+
+1. Nainstaluj si [Tampermonkey](https://www.tampermonkey.net/) (Chrome, Firefox, Edge).
+2. Klikni na **[darkelf-spravce-uctu.user.js](https://raw.githubusercontent.com/goringardevang-alt/darkelf-spravce-uctu/main/darkelf-spravce-uctu.user.js)**. Tampermonkey nabídne instalaci.
+3. Otevři ve hře stránku se seznamem lig. Nad přihlášením přibude tabulka **Moje účty**.
+
+**Aktualizace si Tampermonkey stahuje sám.** Ručně je najdeš v Tampermonkey u skriptu
+pod „Check for updates".
+
+## Co v tabulce uvidíš
+
+| Sloupec | Co znamená |
+|---------|------------|
+| Liga, Den | kde účet hraje; účet mimo ligu je **v pekle** |
+| Kola | odehraná / celková kola, jako v liště hry |
+| Zlato, Mana | stav pokladny |
+| DEky | DE-kredity vládce |
+| Služby | koupené služby jako malé ikonky; najetím myší název a platnost. Když službě zbývá 28 dní a méně, má oranžový rámeček, při 14 dnech a méně červený |
+| Hrdinové | počet hrdinů, i těch v pekle |
+| Odehráno | zaškrtáváš sám, o půlnoci se odškrtne |
+| Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize ten den přibyl komentář |
+| Stav k | kdy se údaje naposledy přečetly |
+
+Barva řádku říká, v jaké lize účet je: **zelená** nová liga, **červená** dohraná, běžící liga má běžnou barvu tabulky.
+**Šedý** řádek má údaje z minulého dne.
+
+Účty v pekle jsou schované pod tlačítkem **V pekle** v patičce tabulky.
+
+## Použití
+
+- **+ Přidat účet**: jméno a heslo. Prohlížeč ti může nabídnout uložená hesla hry.
+- **Přihlásit**: přihlásí účet v této kartě. Hra bere poslední přihlášení v celém
+  prohlížeči, takže ostatní karty hry ho po obnovení převezmou taky.
+- **Načíst data**: postupně se přihlásí na všechny tvé účty s heslem, obnoví jejich údaje
+  a skončí zpátky na seznamu lig, přihlášený posledním z nich.
+- **✎** v záhlaví: úpravy hesel, pořadí účtů (▲ ▼) a mazání.
+- **Další účty**: druhá, rozbalovací tabulka na účty spoluhráčů, za které občas odehraješ.
+  Má hvězdičku pro oblíbené a filtr textem i podle ligy. Do „Načíst data" nepatří, údaje
+  se zapíšou, jen když se na ten účet přihlásíš.
+
+## Odkud bere údaje
+
+Údaje se zapíšou, když se přihlásíš (na stránce hned po přihlášení) a když hraješ (z horní
+lišty hry). Skript čte jen stránky celého účtu nebo vládce:
+
+- stránku po přihlášení (liga, den, vládce, komentáře k lize),
+- horní lištu hry (zlato, mana, kola, pošta),
+- `sluzby/sluzby.asp` a `sluzby/sluzby_prehled.asp` (DE-kredity a koupené služby),
+- `heroes_api.asp` (počet hrdinů), `magie.asp` (síla kouzla a limit kouzel), `aliance.asp` (aliance).
+
+**Stránky jednotlivých zemí nikdy neotevírá**, takže ti nepřepne „aktuální zem" ve hře
+a nákup ani útok neskončí v jiné zemi. **Poštu neotevírá**: počet zpráv čte z obálky v liště,
+takže se ti nic „nepřečte".
+
+**Co skript sám odesílá:** jen přihlášení. Udělá to po kliknutí na „Přihlásit" a v řetězu
+„Načíst data", stejným formulářem jako hra. Nic jiného nepotvrzuje a nic neposílá mimo hru.
+
+Když máš nainstalované **Dark Elf - Core Utils**, skript ho použije a ve hře si navíc
+obnoví ligu, den a alianci. Bez něj funguje taky.
+
+## Chyba nebo nápad
+
+Napiš do [Issues](https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues).
