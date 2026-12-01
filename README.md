@@ -12,6 +12,9 @@ kliknutím se na něj přihlásíš.
 > V tabulce **Další účty** ukládáš hesla **cizích lidí**. Rozmysli si, jestli to chceš a jestli
 > s tím souhlasí.
 >
+> **Zálohu z Tampermonkey (i s úložištěm) nikomu neposílej a nikam nenahrávej** — hesla v ní jsou
+> čitelná taky.
+>
 > Úložiště Tampermonkey se mezi počítači nesynchronizuje, takže na každém počítači zadáváš účty zvlášť.
 
 ## Instalace
@@ -52,6 +55,10 @@ Barva řádku říká, v jaké lize účet je: **zelená** nová liga, **červen
 - **Načíst data**: postupně se přihlásí na všechny tvé účty s heslem, obnoví jejich údaje
   a skončí zpátky na seznamu lig, přihlášený posledním z nich.
 - **✎** v záhlaví: úpravy hesel, pořadí účtů (▲ ▼) a mazání.
+- **Přestup do nové ligy**: na stránce přestupu je místo políček Jméno a Heslo roletka tvých účtů
+  v pekle, předvybraný ten, kterým ses přihlásil naposled. U účtu vidíš klíče a Portálovou bránu
+  a ligy, na které nemá klíč, jsou zašedlé. Odesíláš sám tlačítkem hry; odkazem vpravo dole se
+  vrátíš k původním políčkům.
 - **Další účty**: druhá, rozbalovací tabulka na účty spoluhráčů, za které občas odehraješ.
   Má hvězdičku pro oblíbené a filtr textem i podle ligy. Do „Načíst data" nepatří, údaje
   se zapíšou, jen když se na ten účet přihlásíš.
@@ -71,7 +78,8 @@ a nákup ani útok neskončí v jiné zemi. **Poštu neotevírá**: počet zprá
 takže se ti nic „nepřečte".
 
 **Co skript sám odesílá:** jen přihlášení. Udělá to po kliknutí na „Přihlásit" a v řetězu
-„Načíst data", stejným formulářem jako hra. Nic jiného nepotvrzuje a nic neposílá mimo hru.
+„Načíst data", stejným formulářem jako hra. Na přestupu do nové ligy jen předvyplní účet,
+odesíláš ty. Nic jiného nepotvrzuje a nic neposílá mimo hru.
 
 Když máš nainstalované **Dark Elf - Core Utils**, skript ho použije a ve hře si navíc
 obnoví ligu, den a alianci. Bez něj funguje taky.

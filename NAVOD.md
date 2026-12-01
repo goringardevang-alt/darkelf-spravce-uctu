@@ -112,7 +112,29 @@ login, jméno ve hře, aliance, liga, zlato, mana, **SK** (síla kouzla) a **Kou
 
 > ⚠️ Tady ukládáš **hesla cizích lidí**, a to čitelně. Domluv se s nimi.
 
-## 7. Kdy se údaje obnovují
+## 7. Přestup do nové ligy
+
+![Přestup do nové ligy](obrazky/prestup.png)
+
+Chrome na stránce přestupu předvyplní účet, kterým ses naposled přihlásil herním formulářem.
+Přihlášení tlačítkem z tabulky nevidí, takže to často bývá jiný účet, než chceš registrovat.
+Skript proto herní políčka Jméno a Heslo schová a místo nich dá:
+
+1. **roletku účtů v pekle**. Účet, který hraje v lize, do nové přestoupit nemůže, takže v ní není.
+   Předvybraný je ten, kterým ses přihlásil naposled. Účet bez uloženého hesla nejde vybrat,
+2. **klíče a Portálovou bránu** vybraného účtu (najetím myší platnost),
+3. **varování**, když vybraná liga chce klíč, který účet nemá,
+4. ligy, na které účet nemá **přesně ten** klíč, jsou zašedlé s „nemáš klíč". Vybrat je jde,
+   klíče se berou z posledního přihlášení a mohl sis ho mezitím koupit,
+5. **původní přihlášení** vrátí herní políčka. Skript si to pamatuje, zpátky přes „výběr účtu".
+
+Jméno a heslo vybraného účtu se do herních políček zapíšou až ve chvíli, kdy klikneš na
+„Přihlásit mým účtem", takže co tam mezitím vyplnil Chrome, neplatí. **Odesíláš ty**, skript sám nic.
+
+Účet z ligy, která právě skončila, se v roletce objeví, až se po přihlášení zapíše jako v pekle
+(přihlas se na něj, nebo dej Načíst data).
+
+## 8. Kdy se údaje obnovují
 
 - **po přihlášení** (stránka hned po přihlášení): liga, den, vládce, DEky, služby, hrdinové,
   pošta, komentáře k lize, a když účet v lize hraje, i zlato, mana, kola, aliance, SK a kouzla,
@@ -127,11 +149,12 @@ formulářem na seznamu lig), nebo účtu se stejným jménem nebo číslem hrá
 poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen **pozoruješ**
 (klik na ligu v pyramidě).
 
-## 8. Bezpečnost
+## 9. Bezpečnost
 
 - Hesla jsou v úložišti Tampermonkey čitelně. Herní stránka k nim nemá přístup, kdokoli
   s přístupem k tvému prohlížeči ano.
 - Skript sám odesílá jen **přihlášení**, a to po kliknutí na Přihlásit nebo v řetězu
   Načíst data. Nic jiného ve hře nepotvrzuje a nic neposílá mimo hru.
 - Nikdy neotevírá stránky jednotlivých zemí, takže ti nepřepne „aktuální zem" ve hře.
+- Zálohu z Tampermonkey (i s úložištěm) nikomu neposílej a nikam nenahrávej, hesla jsou v ní čitelná.
 - Úložiště Tampermonkey se nesynchronizuje: na každém počítači zadáváš účty zvlášť.

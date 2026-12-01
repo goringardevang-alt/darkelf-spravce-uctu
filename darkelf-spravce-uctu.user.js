@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.28
+// @version      1.30
 // @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště Tampermonkey.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
@@ -17,7 +17,7 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.28
+// Dark Elf - Správce účtů v1.30
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -27,7 +27,7 @@
     'use strict';
 
     const K_UCTY = 'ucty', K_PRIHLASENI = 'prihlaseni', K_STAVY = 'stavy', K_SBER = 'sber', K_ZASKRT = 'zaskrtnuti',
-        K_FRONTA = 'fronta', K_FILTR = 'filtr', K_ROZBALENO = 'rozbaleno', K_PEKLO = 'peklo';
+        K_FRONTA = 'fronta', K_FILTR = 'filtr', K_ROZBALENO = 'rozbaleno', K_PEKLO = 'peklo', K_REG_PUVODNI = 'regPuvodni';
     const cti = (k, v) => { try { const x = GM_getValue(k); return x === undefined ? v : x; } catch (e) { return v; } };
     const pis = (k, v) => { try { GM_setValue(k, v); } catch (e) {  } };
     const smaz = k => { try { GM_deleteValue(k); } catch (e) {  } };
@@ -131,6 +131,12 @@
                 text.replaceWith(v);
             }
         };
+    }
+
+    if (/\/reg_new_league\.asp$/i.test(location.pathname) && window.top === window.self) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vyberNaRegistraci);
+        else vyberNaRegistraci();
+        return;
     }
 
     if (window.top !== window.self) return;
@@ -1168,5 +1174,142 @@
         const chybi = [de == null ? 'DEky' : '', sl.sluzby == null ? 'služby' : '', hrdinu == null ? 'hrdinové' : '',
             !mimo && !lista ? 'zlato, mana a kola (lišta před vstupem do hry neodpověděla — doplní se ve hře)' : ''].filter(Boolean);
         hlasSber(zprava + (chybi.length ? ' Nepodařilo se načíst: ' + chybi.join(', ') + '.' : ''), true);
+    }
+
+    function vyberNaRegistraci() {
+        const jm = document.getElementById('tb_loginname'), he = document.getElementById('tb_password');
+        if (!jm || !he || !jm.form || jm.form !== he.form) return;
+        if (document.getElementById('de_su_reg_vyber')) return;
+        const ucty = cti(K_UCTY, []);
+        if (!ucty.length) return;
+        const form = jm.form, oblast = jm.parentNode;
+        const stavy = cti(K_STAVY, {}), pr = cti(K_PRIHLASENI, null), ted = Date.now();
+        const vPekle = u => !!(stavy[u.id] || {}).mimoLigu;
+        const nabidka = ucty.filter(u => !u.cizi && vPekle(u)).concat(ucty.filter(u => u.cizi && vPekle(u)));
+        const pouzitelne = nabidka.filter(u => u.heslo);
+        const platne = u => ((stavy[u.id] || {}).sluzby || []).filter(x => x && x.n && x.do > ted);
+        const klice = u => platne(u).filter(x => /kl[ií]č/i.test(x.n));
+        const portal = u => platne(u).filter(x => /port[aá]lov/i.test(x.n));
+
+        const puvodni = el('span', { id: 'de_su_reg_puvodni' });
+        while (oblast.firstChild) puvodni.append(oblast.firstChild);
+        oblast.append(puvodni);
+
+        const sel = el('select', { id: 'de_su_reg_ucet', className: 'list', title: 'Účty v pekle — do nové ligy může jen účet, který v žádné nehraje' });
+        sel.style.cssText = 'width:210px;padding:2px 0;vertical-align:middle;font-weight:bold';
+        const skupina2 = el('optgroup', { label: 'Další účty' });
+        nabidka.forEach(u => {
+            const k = klice(u).map(x => x.n), p = portal(u).length;
+            const popis = (k.length ? k.join(', ') : 'bez klíče') + (p ? ', portál' : '');
+            const naposled = !!(pr && pr.id === u.id);
+            const o = el('option', { value: u.id, textContent: u.jmeno + ' – ' + popis + (naposled ? ' (naposled)' : '') + (u.heslo ? '' : ' (bez hesla)') });
+            o.disabled = !u.heslo;
+            if (naposled) o.style.color = '#88ff88';
+            (u.cizi ? skupina2 : sel).append(o);
+        });
+        if (skupina2.children.length) sel.append(skupina2);
+        const vychozi = pouzitelne.find(u => pr && pr.id === u.id) || pouzitelne.find(u => !u.cizi) || pouzitelne[0];
+        if (vychozi) sel.value = vychozi.id;
+        const vybrany = () => pouzitelne.find(u => u.id === sel.value) || null;
+
+        const ikony = el('span', { id: 'de_su_reg_ikony' });
+        ikony.style.cssText = 'display:inline-block;vertical-align:middle;margin-left:6px;white-space:nowrap';
+        const box = el('span', { id: 'de_su_reg_vyber' }, [sel, ikony]);
+        oblast.append(box);
+        const prepni = el('a', { id: 'de_su_reg_prepni', href: '#' });
+
+        const ram = document.getElementById('div_reg_frame');
+        prepni.style.cssText = 'position:absolute;white-space:nowrap;font-size:8pt;' +
+            (ram ? 'right:72px;top:415px' : 'right:12px;top:-20px');
+        (ram || oblast).append(prepni);
+        const varovani = el('span', { id: 'de_su_reg_klic' });
+        varovani.style.cssText = 'color:#ff9900;font-weight:bold';
+        (document.getElementById('div_error') || oblast).append(varovani);
+
+        const ligy = document.getElementById('cb_league');
+        const puvodniLigy = new Map();
+        if (ligy) [].forEach.call(ligy.options, o => puvodniLigy.set(o, [o.textContent, o.style.color]));
+        const potrebny = o => {
+            const m = (puvodniLigy.get(o) || [''])[0].replace(/\s+/g, ' ').match(/,\s*([^,()]*kl[ií]č[^,()]*)\)\s*$/i);
+            return m ? m[1].trim() : null;
+        };
+        let puvodniRezim = !pouzitelne.length || !!cti(K_REG_PUVODNI, false);
+
+        function ukazIkony(u) {
+            ikony.textContent = '';
+            if (!u) return;
+            const sl = klice(u).concat(portal(u));
+            if (!sl.length) {
+                const z = el('span', { textContent: 'bez klíče', className: 'de_su_reg_zadny' });
+                z.style.cssText = 'color:#999;font-size:8pt';
+                ikony.append(z);
+                return;
+            }
+            sl.forEach(x => {
+                const d = new Date(x.do);
+                const titul = x.n + ' – do ' + d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear();
+                const i = x.i && /^sl\d+$/.test(x.i)
+                    ? el('img', { src: '/images/sluzby/' + x.i + '.gif', alt: x.n, title: titul })
+                    : el('span', { textContent: x.n.split(/\s+/).map(w => w.charAt(0)).join('').slice(0, 3).toUpperCase(), title: titul });
+                i.className = 'de_su_reg_sluzba';
+                i.style.cssText = 'width:20px;height:20px;margin-right:2px;vertical-align:middle;font-size:9px';
+                ikony.append(i);
+            });
+        }
+        function oznacLigy() {
+            const u = puvodniRezim ? null : vybrany();
+            const mam = new Set((u ? klice(u) : []).map(x => x.n.trim().toLowerCase()));
+            if (ligy) [].forEach.call(ligy.options, o => {
+                const [text, barva] = puvodniLigy.get(o) || [o.textContent, o.style.color];
+                const k = potrebny(o);
+                const chybi = !!(u && k && !mam.has(k.toLowerCase()));
+                o.textContent = chybi ? text + ' – nemáš klíč' : text;
+                o.style.color = chybi ? '#808080' : barva;
+                o.dataset.deChybi = chybi ? k : '';
+            });
+            const o = ligy && ligy.selectedOptions[0];
+            varovani.textContent = u && o && o.dataset.deChybi
+                ? 'Účet ' + u.jmeno + ' nemá ' + o.dataset.deChybi + ' – do ligy ' + o.value + ' ho hra nepustí.' : '';
+        }
+        function zobraz() {
+            puvodni.style.display = puvodniRezim ? '' : 'none';
+            box.style.display = puvodniRezim ? 'none' : '';
+            if (!pouzitelne.length) {
+                prepni.textContent = 'Žádný tvůj účet není v pekle.';
+                prepni.removeAttribute('href');
+                prepni.title = 'Do nové ligy může jen účet, který v žádné nehraje. Řídí se uloženými údaji — účet z dohrané ligy se ukáže po přihlášení.';
+                prepni.style.color = '#999';
+            } else {
+                prepni.textContent = puvodniRezim ? '\u25b8 výběr účtu' : '\u25b8 původní přihlášení';
+                prepni.title = puvodniRezim ? 'Vybrat účet ze Správce účtů' : 'Zpátky na herní políčka Jméno a Heslo';
+            }
+            ukazIkony(puvodniRezim ? null : vybrany());
+            oznacLigy();
+        }
+        prepni.addEventListener('click', e => {
+            e.preventDefault();
+            if (!pouzitelne.length) return;
+            puvodniRezim = !puvodniRezim;
+            pis(K_REG_PUVODNI, puvodniRezim);
+            zobraz();
+        });
+        sel.addEventListener('change', zobraz);
+        if (ligy) ligy.addEventListener('change', oznacLigy);
+
+        form.addEventListener('submit', () => {
+            if (puvodniRezim) {
+                const t = jm.value.trim();
+                if (!t) return;
+                const u = ucty.find(x => stejneJmeno(x.jmeno, t));
+                pis(K_PRIHLASENI, { id: u ? u.id : null, jmeno: u ? u.jmeno : t, t: Date.now() });
+                return;
+            }
+            const u = vybrany();
+            if (!u) return;
+            jm.value = u.jmeno;
+            he.value = u.heslo;
+            pis(K_PRIHLASENI, { id: u.id, jmeno: u.jmeno, t: Date.now() });
+        });
+        zobraz();
     }
 })();
