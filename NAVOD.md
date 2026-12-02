@@ -47,6 +47,9 @@ Ostatní sloupce: **Liga** a **Den** (účet mimo ligu je „v pekle"), **Kola**
 jako v liště hry, **Zlato**, **Mana**, **DEky** (DE-kredity vládce), **Hrdinové** (i ti v pekle)
 a **Stav k**, tedy kdy se údaje naposledy přečetly.
 
+U **DEků** je za číslem ještě změna za posledních 30 dní a u **Hrdinů** za posledních 90 dní.
+V záhlaví obou sloupců je součet za všechny účty. Podrobnosti v kapitole 10.
+
 **Barvy řádků:**
 - **zelená**: nová liga (na obrázku Belegar II v 2C),
 - **červená**: dohraná liga,
@@ -148,6 +151,9 @@ Jméno a heslo vybraného účtu se do herních políček zapíšou až ve chví
 Liga a den se ve hře neobnovují, berou se z přihlášení. S nainstalovaným
 **Dark Elf - Core Utils** se obnoví i ve hře.
 
+**Historie DE-kreditů** se čte nejvýš **jednou za 20 hodin na účet** a vždy jen po poslední
+už známý záznam — viz kapitola 10.
+
 **Komu údaje patří:** účtu, kterým ses před chvílí přihlásil (tabulkou nebo herním
 formulářem na seznamu lig), nebo účtu se stejným jménem nebo číslem hráče. Když se to
 poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen **pozoruješ**
@@ -162,3 +168,56 @@ poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen *
 - Nikdy neotevírá stránky jednotlivých zemí, takže ti nepřepne „aktuální zem" ve hře.
 - Zálohu z Tampermonkey (i s úložištěm) nikomu neposílej a nikam nenahrávej, hesla jsou v ní čitelná.
 - Úložiště Tampermonkey se nesynchronizuje: na každém počítači zadáváš účty zvlášť.
+
+## 10. Historie DE-kreditů a hrdinů
+
+### DEky: kam se poděly
+
+Za počtem DE-kreditů je **změna za posledních 30 dní** a po najetí myší na to číslo vyjede
+tabulka pohybů **po měsících za poslední rok**. Totéž platí pro součet v záhlaví sloupce, tam
+je to za všechny účty dohromady.
+
+```
+DE-kredity všech účtů: 31,9, za posledních 30 dní −144,7
+
+Měsíc           utraceno    ze hry   koupeno   mezi účty   od ostatních
+listopad 2026       −183     +43,9                  −1,5          +0,1
+říjen 2026        −190,5    +103,7                               +54,4
+září 2026         −148,9     +11,6      +200                      +1,2
+celkem          −1 549,6    +397,8      +800        −9,5           +42
+```
+
+Co která kategorie znamená:
+
+| Kategorie | Co v ní je |
+|-----------|------------|
+| **utraceno** | nákupy služeb, opravy artefaktů, nákupy v aukci artefaktů |
+| **ze hry** | výherní kupóny, herní zásluhy, přínos pro hru, prodeje v aukci |
+| **koupeno** | platby z banky, tedy DEky, které sis opravdu zaplatil |
+| **mezi účty** | převody mezi tvými vlastními účty (saldo, může být i záporné) |
+| **od ostatních** | převody od cizích vládců a k nim |
+
+Sloupec, ve kterém není ani jedno nenulové číslo, se vůbec neukáže. Poslední řádek je součet
+za celé zobrazené období.
+
+Převod se pozná jako „mezi účty" podle toho, že druhá strana sedí na některý tvůj účet
+v tabulce — podle přihlašovacího jména, jména ve hře nebo vládce.
+
+Čísla nejsou dopočítaná ze zůstatku: berou se z **herní tabulky pohybů DE-kreditů**, takže
+jsou přesná a máš je k dispozici hned, i rok zpětně. Tahle tabulka je ale až úplně dole na
+stránce přehledu služeb, za dlouhou historií ukončených služeb. **Při prvním čtení účtu se proto
+stáhne zhruba půl megabajtu a potom asi 150 kB denně.** Aby toho nebylo víc, čte se nejvýš
+jednou za 20 hodin na účet a vždycky jen po poslední už známý záznam. Na mobilních datech
+o tom dobře vědět.
+
+### Hrdinové: kolik jich přibylo nebo ubylo
+
+Za počtem hrdinů je **změna za posledních 90 dní**. Hodí se, když hrdiny půjčuješ — poznáš,
+že se ti nějaký nevrátil, nebo že ti naopak přebývá.
+
+Tady žádná herní historie neexistuje, takže si skript **sám zapisuje počet jednou denně**.
+Změna se proto začne plnit až od chvíle, kdy skript nainstaluješ, a prvních 90 dní bude
+nepřesná. Zpětně to dohnat nejde.
+
+**Kliknutím na počet hrdinů** se otevře seznam hrdinů toho účtu, **kliknutím na součet
+v záhlaví** seznam hrdinů všech tvých účtů v jedné stránce.
