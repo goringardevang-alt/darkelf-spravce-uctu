@@ -35,9 +35,9 @@ pod „Check for updates".
 | Liga, Den | kde účet hraje; účet mimo ligu je **v pekle** |
 | Kola | odehraná / celková kola, jako v liště hry |
 | Zlato, Mana | stav pokladny |
-| DEky | DE-kredity vládce |
+| DEky | DE-kredity vládce a změna za posledních 30 dní. Najetím myší vyjede tabulka pohybů po měsících za poslední rok |
 | Služby | koupené služby jako malé ikonky; najetím myší název a platnost. Když službě zbývá 28 dní a méně, má oranžový rámeček, při 14 dnech a méně červený |
-| Hrdinové | počet hrdinů, i těch v pekle |
+| Hrdinové | počet hrdinů, i těch v pekle, a změna za posledních 90 dní. Kliknutím na číslo se otevře seznam hrdinů toho účtu, kliknutím na součet v záhlaví seznam za všechny účty najednou |
 | Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané, o půlnoci se odškrtne |
 | Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize ten den přibyl komentář |
 | Stav k | kdy se údaje naposledy přečetly |
@@ -46,6 +46,13 @@ Barva řádku říká, v jaké lize účet je: **zelená** nová liga, **červen
 **Šedý** řádek má údaje z minulého dne.
 
 Účty v pekle jsou schované pod tlačítkem **V pekle** v patičce tabulky.
+
+V záhlaví sloupců **DEky** a **Hrdinové** je součet za všechny účty. U DEků je vedle něj změna
+za 30 dní a po najetí myší tabulka pohybů po měsících, rozdělená na **utraceno** (nákupy služeb,
+opravy artefaktů, aukce), **ze hry** (výherní kupóny, zásluhy, přínos pro hru, prodeje v aukci),
+**koupeno** (platby z banky, tedy to, cos opravdu zaplatil), **mezi účty** (převody mezi tvými
+vlastními účty) a **od ostatních** (převody od cizích vládců). Poslední řádek je součet za celé
+období.
 
 ## Použití
 
@@ -70,12 +77,18 @@ lišty hry). Skript čte jen stránky celého účtu nebo vládce:
 
 - stránku po přihlášení (liga, den, vládce, komentáře k lize),
 - horní lištu hry (zlato, mana, kola, pošta),
-- `sluzby/sluzby.asp` a `sluzby/sluzby_prehled.asp` (DE-kredity a koupené služby),
+- `sluzby/sluzby.asp` a `sluzby/sluzby_prehled.asp` (DE-kredity, koupené služby a historie pohybů DE-kreditů),
 - `heroes_api.asp` (počet hrdinů), `magie.asp` (síla kouzla a limit kouzel), `aliance.asp` (aliance).
 
 **Stránky jednotlivých zemí nikdy neotevírá**, takže ti nepřepne „aktuální zem" ve hře
 a nákup ani útok neskončí v jiné zemi. **Poštu neotevírá**: počet zpráv čte z obálky v liště,
 takže se ti nic „nepřečte".
+
+**Pozor na objem dat u historie DEků.** Rozpis pohybů po měsících se bere z poslední tabulky na
+`sluzby/sluzby_prehled.asp`, jenže před ní leží dlouhá historie ukončených služeb. Při prvním
+čtení účtu se proto stáhne zhruba **půl megabajtu**, pak asi **150 kB denně na účet** — čte se
+nejvýš jednou za 20 hodin a vždycky jen po poslední už známý záznam. Na mobilních datech
+to stojí za zmínku.
 
 **Co skript sám odesílá:** jen přihlášení. Udělá to po kliknutí na „Přihlásit" a v řetězu
 „Načíst data", stejným formulářem jako hra. Na přestupu do nové ligy jen předvyplní účet,
