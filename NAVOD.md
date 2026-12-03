@@ -176,21 +176,20 @@ poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen *
 
 ## 10. Historie DE-kreditů a hrdinů
 
+![Historie DEků a změna počtu hrdinů](obrazky/historie.png)
+
+1. **DEky**: kolik jich účet má a za tím **změna za posledních 30 dní**.
+2. **Hrdinové**: počet a **změna za posledních 90 dní**. Kliknutím na číslo se otevře seznam
+   hrdinů toho účtu.
+3. **Součet DEků za všechny účty** a změna za 30 dní; chová se stejně jako buňka v řádku.
+4. **Součet hrdinů za všechny účty**. Kliknutím se otevře seznam hrdinů všech účtů najednou.
+5. **Rozpis po měsících za poslední rok**, vyjede po najetí myší na kterékoli číslo DEků.
+
 ### DEky: kam se poděly
 
 Za počtem DE-kreditů je **změna za posledních 30 dní** a po najetí myší na to číslo vyjede
 tabulka pohybů **po měsících za poslední rok**. Totéž platí pro součet v záhlaví sloupce, tam
 je to za všechny účty dohromady.
-
-```
-DE-kredity všech účtů: 31,9, za posledních 30 dní −144,7
-
-Měsíc           utraceno    ze hry   koupeno   mezi účty   od ostatních
-listopad 2026       −183     +43,9                  −1,5          +0,1
-říjen 2026        −190,5    +103,7                               +54,4
-září 2026         −148,9     +11,6      +200                      +1,2
-celkem          −1 549,6    +397,8      +800        −9,5           +42
-```
 
 Co která kategorie znamená:
 
@@ -225,4 +224,5 @@ Změna se proto začne plnit až od chvíle, kdy skript nainstaluješ, a prvníc
 nepřesná. Zpětně to dohnat nejde.
 
 **Kliknutím na počet hrdinů** se otevře seznam hrdinů toho účtu, **kliknutím na součet
-v záhlaví** seznam hrdinů všech tvých účtů v jedné stránce.
+v záhlaví** seznam hrdinů všech tvých účtů v jedné stránce. Je to herní stránka
+`heroes.asp`, skript na ní nic nemění.
