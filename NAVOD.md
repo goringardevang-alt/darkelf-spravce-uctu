@@ -43,9 +43,14 @@ uložená hesla. Stejné jméno podruhé přidat nejde.
    Zmizí další den, přečtení se nehlídá.
 9. **Další účty**: druhá tabulka na účty spoluhráčů (kapitola 6)
 
-Ostatní sloupce: **Liga** a **Den** (účet mimo ligu je „v pekle"), **Kola** odehraná / celková
-jako v liště hry, **Zlato**, **Mana**, **DEky** (DE-kredity vládce), **Hrdinové** (i ti v pekle)
-a **Stav k**, tedy kdy se údaje naposledy přečetly.
+Ostatní sloupce: **Liga** a **Den** (účet mimo ligu je „v pekle"; číslo ligy je sázené větším
+tučným písmem, ať ho najdeš na první pohled), **Země**, **Kola** odehraná / celková jako v liště
+hry, **Zlato**, **Mana**, **DEky** (DE-kredity vládce), **Hrdinové** (i ti v pekle) a **Stav k**,
+tedy kdy se údaje naposledy přečetly.
+
+U **Země** je počet zemí a za ním změna proti včerejšku; po najetí myší se v tooltipu ukáže
+i pořadí v lize a jeho změna. Tohle hra píše jen do lišty, nikam jinam — takže u účtu, kam se
+jen přihlásíš tlačítkem „Načíst data", zůstane buňka prázdná a vyplní se, až do té hry vlezeš.
 
 U **DEků** je za číslem ještě změna za posledních 30 dní a u **Hrdinů** za posledních 90 dní.
 V záhlaví obou sloupců je součet za všechny účty. Podrobnosti v kapitole 10.

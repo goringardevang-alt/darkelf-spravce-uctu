@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.38
+// @version      1.40
 // @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště Tampermonkey.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
@@ -17,7 +17,7 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.38
+// Dark Elf - Správce účtů v1.40
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -424,7 +424,9 @@
         obnova = setTimeout(() => location.reload(), 500);
     };
     const SLOUPCE = [
-        ['liga', 'Liga'], ['den', 'Den'], ['kola', 'Kola', 'Odehraná / celková kola (jako v liště hry)'], ['zlato', 'Zlato'], ['mana', 'Mana'],
+        ['liga', 'Liga'], ['den', 'Den'],
+        ['zemi', 'Země', 'Počet zemí a změna proti včerejšku. Je to jen v liště hry, takže se vyplní, až na ten účet vlezeš — ne po pouhém přihlášení.'],
+        ['kola', 'Kola', 'Odehraná / celková kola (jako v liště hry)'], ['zlato', 'Zlato'], ['mana', 'Mana'],
         ['de', 'DEky', 'DE-kredity (patří vládci, zůstávají mezi ligami)'],
         ['sluzby', 'Služby', 'Koupené služby vládce (přehled placených služeb). Najeď na ikonku: název a platnost.'],
         ['hrdinu', 'Hrdinové', 'Počet hrdinů podle seznamu hry (heroes_api.asp)'],
@@ -760,7 +762,7 @@
 
         souctyVZahlavi(h2, poradiMych(), stavy);
 
-        h2.cells[1].style.width = '52px';
+        h2.cells[1].style.width = '62px';
 
         h2.lastChild.append(hraBtn(rezimUprav ? 'Hotovo' : '✎', { id: 'de_su_rezim',
             title: rezimUprav ? 'Uložit a skončit s úpravami' : 'Změnit hesla a pořadí účtů',
@@ -809,7 +811,26 @@
                 td.className = 'de_su_' + k;
                 if (k === 'sluzby') { bunkaSluzeb(td, s.sluzby); return; }
                 td.textContent = hodnota(s, k);
-                if (k === 'liga' && s.mimoLigu) td.style.color = '#999999';
+
+                if (k === 'liga') {
+                    if (s.mimoLigu) td.style.color = '#999999';
+                    else if (s.liga != null && s.liga !== '') {
+                        td.style.fontSize = '14px';
+                        td.style.fontWeight = 'bold';
+                    }
+                }
+
+                if (k === 'zemi' && s.zemi != null) {
+                    if (s.zemiZmena) {
+                        const z2 = el('span', { textContent: ' ' + znamenko(s.zemiZmena) });
+                        z2.style.cssText = 'font-weight:normal;color:' + (s.zemiZmena < 0 ? '#ff8866' : '#88bb88');
+                        td.append(z2);
+                    }
+                    if (s.poradi) {
+                        td.title = 'Pořadí v lize: ' + s.poradi +
+                            (s.poradiZmena ? ' (' + znamenko(s.poradiZmena) + ')' : '');
+                    }
+                }
 
                 if (k === 'de' && s.de != null) {
                     const zm = deZmena(u.id, 30);
@@ -1342,9 +1363,17 @@
         };
         const e3 = doc.getElementById('i3');
         const m = e3 && (e3.textContent || '').replace(/\s+/g, '').match(/(\d+)\/(\d+)/);
+
+        const st = doc.querySelector('a#stat[title]');
+        const tit = st ? mezery(st.getAttribute('title')) : '';
+        const mz = tit.match(/zem\S*:\s*(\d+)\s*\(([+-]?\d+)\)/i);
+        const mp = tit.match(/po\S*ad\S*:\s*(\d+)\s*\/\s*(\d+)\s*\(([+-]?\d+)\)/i);
         const z = { zlato: cislo('i1'), mana: cislo('i2'), posta: prectiPostu(doc),
+            zemi: mz ? Number(mz[1]) : null, zemiZmena: mz ? Number(mz[2]) : null,
+            poradi: mp ? mp[1] + '/' + mp[2] : null, poradiZmena: mp ? Number(mp[3]) : null,
             kolaOdehrano: m ? parseInt(m[1], 10) : null, kolaCelkem: m ? parseInt(m[2], 10) : null };
-        return z.zlato == null && z.mana == null && z.kolaCelkem == null && z.posta == null ? null : z;
+        return z.zlato == null && z.mana == null && z.kolaCelkem == null && z.posta == null
+            && z.zemi == null ? null : z;
     }
 
     function prectiKomentar(doc) {
@@ -1509,7 +1538,8 @@
             return;
         }
         const stary = cti(K_STAVY, {})[u.id] || {};
-        const ZE_HRY = ['zlato', 'mana', 'kolaOdehrano', 'kolaCelkem', 'nick', 'posta'];
+        const ZE_HRY = ['zlato', 'mana', 'kolaOdehrano', 'kolaCelkem', 'nick', 'posta',
+            'zemi', 'zemiZmena', 'poradi', 'poradiZmena'];
         let popis;
         if (mimo) {
 

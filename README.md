@@ -32,7 +32,8 @@ pod „Check for updates".
 
 | Sloupec | Co znamená |
 |---------|------------|
-| Liga, Den | kde účet hraje; účet mimo ligu je **v pekle** |
+| Liga, Den | kde účet hraje; číslo ligy je větší, ať je vidět na první pohled. Účet mimo ligu je **v pekle** |
+| Země | počet zemí a změna proti včerejšku; v tooltipu i pořadí v lize. Čte se z lišty hry, takže se vyplní, až na ten účet vlezeš — po pouhém přihlášení ne |
 | Kola | odehraná / celková kola, jako v liště hry |
 | Zlato, Mana | stav pokladny |
 | DEky | DE-kredity vládce a změna za posledních 30 dní. Najetím myší vyjede tabulka pohybů po měsících za poslední rok |
