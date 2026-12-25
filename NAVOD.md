@@ -18,8 +18,8 @@ Klikni na **+ Přidat účet**. Na konci tabulky přibude řádek:
 3. **Uložit** (nebo Enter),
 4. **Zpět** (nebo Escape) zahodí rozepsané.
 
-Po uložení se stránka sama obnoví. Jinak by prohlížeč u dalšího účtu přestal nabízet
-uložená hesla. Stejné jméno podruhé přidat nejde.
+Když přidáváš víc účtů za sebou, může prohlížeč přestat nabízet uložená hesla. Pomůže stránku
+obnovit. Stejné jméno podruhé přidat nejde.
 
 > ⚠️ Hesla leží v úložišti Tampermonkey **čitelně**. Víc v README.
 
@@ -37,10 +37,12 @@ uložená hesla. Stejné jméno podruhé přidat nejde.
    (na obrázku má Aldaron jednu službu s oranžovým a jednu s červeným rámečkem).
 7. **Odehráno**: zaškrtáváš si sám, když máš na účtu odehráno. Řádek dostane zelený nádech a sjede
    pod účty, které odehrané nemáš, takže nahoře zůstane jen to, co tě ještě čeká (na obrázku Aldaron).
-   Mezi sebou drží odehrané i neodehrané tvoje pořadí. O půlnoci se odškrtne a všechno je zase nahoře.
+   Mezi sebou drží odehrané i neodehrané tvoje pořadí. Odškrtne se samo s příštím přepočtem ligy:
+   běžně o půlnoci, v **akční lize** nejpozději za čtvrt hodiny (v herním čase) a v lize, která **nehraje
+   o víkendu**, vydrží od pátku do pondělí.
 8. **Pošta**: obálka a počet nepřečtených zpráv. Pošta se kvůli tomu **neotvírá**, takže se ti
-   nic „nepřečte". Ikona **pírka** vedle znamená, že k lize toho účtu dnes přibyl komentář.
-   Zmizí další den, přečtení se nehlídá.
+   nic „nepřečte". Ikona **pírka** vedle znamená, že k lize toho účtu přibyl
+   komentář za posledních 24 hodin. Přečtení se nehlídá.
 9. **Další účty**: druhá tabulka na účty spoluhráčů (kapitola 6)
 
 Ostatní sloupce: **Liga** a **Den** (účet mimo ligu je „v pekle"; číslo ligy je sázené větším
@@ -59,9 +61,12 @@ V záhlaví obou sloupců je součet za všechny účty. Podrobnosti v kapitole 
 - **zelená**: nová liga (na obrázku Belegar II v 2C),
 - **červená**: dohraná liga,
 - běžná barva: běžící liga,
-- **šedá**: údaje jsou z minulého dne a můžou být staré (Durin VI),
+- **šedá**: údaje jsou z minulého herního dne a můžou být staré (Durin VI),
 - **světle zelené jméno**: účet, na který ses přihlásil naposledy,
-- **zelený nádech celého řádku**: dnes odehráno.
+- **zelený nádech celého řádku**: odehráno.
+
+Jestli je liga nová nebo dohraná, čte skript ze seznamu lig na stránce. Změní se to tedy, až stránku
+obnovíš; sám ji neobnovuje.
 
 Šedě pod jménem je jméno ve hře, když se liší od přihlašovacího. Najetím myší na jméno
 uvidíš vládce.
@@ -140,8 +145,8 @@ Skript proto herní políčka Jméno a Heslo schová a místo nich dá:
    klíče se berou z posledního přihlášení a mohl sis ho mezitím koupit,
 5. **původní přihlášení** vrátí herní políčka. Skript si to pamatuje, zpátky přes „výběr účtu".
 
-Jméno a heslo vybraného účtu se do herních políček zapíšou až ve chvíli, kdy klikneš na
-„Přihlásit mým účtem", takže co tam mezitím vyplnil Chrome, neplatí. **Odesíláš ty**, skript sám nic.
+Jméno a heslo vybraného účtu se přidají až ve chvíli, kdy klikneš na „Přihlásit mým účtem".
+Co do schovaných herních políček mezitím vyplnil Chrome, neplatí, a uložit heslo ti nenabídne. **Odesíláš ty**, skript sám nic.
 
 Účet z ligy, která právě skončila, se v roletce objeví, až se po přihlášení zapíše jako v pekle
 (přihlas se na něj, nebo dej Načíst data).
@@ -153,11 +158,15 @@ Jméno a heslo vybraného účtu se do herních políček zapíšou až ve chví
 - **ve hře** z horní lišty: zlato, mana, kola a pošta při každé změně. DEky, služby a hrdinové
   jednou po vstupu do hry, SK a kouzla, kdykoli otevřeš Magii.
 
+Když se ze hry vrátíš na seznam lig (i tlačítkem Zpět), tabulka se překreslí s čerstvými údaji.
+Stránka se přitom znovu nenačítá.
+
 Liga a den se ve hře neobnovují, berou se z přihlášení. S nainstalovaným
 **Dark Elf - Core Utils** se obnoví i ve hře.
 
 **Historie DE-kreditů** se čte nejvýš **jednou za 20 hodin na účet** a vždy jen po poslední
-už známý záznam — viz kapitola 10.
+už známý záznam — viz kapitola 10. Dřív jen tehdy, když stav DEků nesedí s posledním pohybem,
+třeba po nákupu.
 
 **Komu údaje patří:** účtu, kterým ses před chvílí přihlásil (tabulkou nebo herním
 formulářem na seznamu lig), nebo účtu se stejným jménem nebo číslem hráče. Když se to
@@ -195,17 +204,18 @@ Co která kategorie znamená:
 
 | Kategorie | Co v ní je |
 |-----------|------------|
-| **utraceno** | nákupy služeb, opravy artefaktů, nákupy v aukci artefaktů |
-| **ze hry** | výherní kupóny, herní zásluhy, přínos pro hru, prodeje v aukci |
+| **utraceno** | nákupy služeb, opravy artefaktů, dárky |
+| **ze hry** | výherní kupóny, herní zásluhy, přínos pro hru |
+| **aukce** | aukce artefaktů a hrdinů: nákupy, prodeje i vrácené příhozy dohromady. Přehozený příhoz se tu vyruší |
 | **koupeno** | platby z banky, tedy DEky, které sis opravdu zaplatil |
 | **mezi účty** | převody mezi tvými vlastními účty (saldo, může být i záporné) |
-| **od ostatních** | převody od cizích vládců a k nim |
+| **s ostatními** | převody od cizích vládců a k nim |
 
 Sloupec, ve kterém není ani jedno nenulové číslo, se vůbec neukáže. Poslední řádek je součet
 za celé zobrazené období.
 
-Převod se pozná jako „mezi účty" podle toho, že druhá strana sedí na některý tvůj účet
-v tabulce — podle přihlašovacího jména, jména ve hře nebo vládce.
+Převod se pozná jako „mezi účty" podle toho, že druhá strana sedí na některý účet
+v tabulce Moje účty (Další účty se nepočítají) — podle přihlašovacího jména, jména ve hře nebo vládce.
 
 Čísla nejsou dopočítaná ze zůstatku: berou se z **herní tabulky pohybů DE-kreditů**, takže
 jsou přesná a máš je k dispozici hned, i rok zpětně. Tahle tabulka je ale až úplně dole na

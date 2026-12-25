@@ -20,6 +20,8 @@ kliknutím se na něj přihlásíš.
 ## Instalace
 
 1. Nainstaluj si [Tampermonkey](https://www.tampermonkey.net/) (Chrome, Firefox, Edge).
+   V Safari by měl jít přes rozšíření **Userscripts**, tam ale skript **zatím nikdo nevyzkoušel**.
+   Účty jsou v něm navázané na název souboru skriptu, po přejmenování zmizí.
 2. Klikni na **[darkelf-spravce-uctu.user.js](https://raw.githubusercontent.com/goringardevang-alt/darkelf-spravce-uctu/main/darkelf-spravce-uctu.user.js)**. Tampermonkey nabídne instalaci.
 3. Otevři ve hře stránku se seznamem lig. Nad přihlášením přibude tabulka **Moje účty**.
 
@@ -39,25 +41,27 @@ pod „Check for updates".
 | DEky | DE-kredity vládce a změna za posledních 30 dní. Najetím myší vyjede tabulka pohybů po měsících za poslední rok |
 | Služby | koupené služby jako malé ikonky; najetím myší název a platnost. Když službě zbývá 28 dní a méně, má oranžový rámeček, při 14 dnech a méně červený |
 | Hrdinové | počet hrdinů, i těch v pekle, a změna za posledních 90 dní. Kliknutím na číslo se otevře seznam hrdinů toho účtu, kliknutím na součet v záhlaví seznam za všechny účty najednou |
-| Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané, o půlnoci se odškrtne |
-| Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize ten den přibyl komentář |
+| Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané. Odškrtne se s příštím přepočtem ligy: běžně o půlnoci, v akční lize nejpozději za čtvrt hodiny a v lize, která nehraje o víkendu, vydrží od pátku do pondělí |
+| Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize za posledních 24 hodin přibyl komentář |
 | Stav k | kdy se údaje naposledy přečetly |
 
 Barva řádku říká, v jaké lize účet je: **zelená** nová liga, **červená** dohraná, běžící liga má běžnou barvu tabulky.
-**Šedý** řádek má údaje z minulého dne.
+**Šedý** řádek má údaje z minulého herního dne. Stav ligy se bere ze stránky, takže se změní, až ji obnovíš.
 
 Účty v pekle jsou schované pod tlačítkem **V pekle** v patičce tabulky.
 
 V záhlaví sloupců **DEky** a **Hrdinové** je součet za všechny účty. U DEků je vedle něj změna
 za 30 dní a po najetí myší tabulka pohybů po měsících, rozdělená na **utraceno** (nákupy služeb,
-opravy artefaktů, aukce), **ze hry** (výherní kupóny, zásluhy, přínos pro hru, prodeje v aukci),
+opravy artefaktů), **ze hry** (výherní kupóny, zásluhy, přínos pro hru), **aukce** (nákupy, prodeje
+a vrácené příhozy dohromady),
 **koupeno** (platby z banky, tedy to, cos opravdu zaplatil), **mezi účty** (převody mezi tvými
-vlastními účty) a **od ostatních** (převody od cizích vládců). Poslední řádek je součet za celé
+vlastními účty) a **s ostatními** (převody od cizích vládců a k nim). Poslední řádek je součet za celé
 období.
 
 ## Použití
 
-- **+ Přidat účet**: jméno a heslo. Prohlížeč ti může nabídnout uložená hesla hry.
+- **+ Přidat účet**: jméno a heslo. Prohlížeč ti může nabídnout uložená hesla hry;
+  když u dalšího účtu přestane, obnov stránku.
 - **Přihlásit**: přihlásí účet v této kartě. Hra bere poslední přihlášení v celém
   prohlížeči, takže ostatní karty hry ho po obnovení převezmou taky.
 - **Načíst data**: postupně se přihlásí na všechny tvé účty s heslem, obnoví jejich údaje
@@ -70,6 +74,9 @@ období.
 - **Další účty**: druhá, rozbalovací tabulka na účty spoluhráčů, za které občas odehraješ.
   Má hvězdičku pro oblíbené a filtr textem i podle ligy. Do „Načíst data" nepatří, údaje
   se zapíšou, jen když se na ten účet přihlásíš.
+
+**Na telefonu** je herní přihlášení sbalené pod tlačítkem **Přihlásit ručně**, pokud má aspoň jeden
+účet uložené heslo. Políčko Jméno se tam samo nevybírá, takže nevyskakuje nabídka hesel.
 
 ## Odkud bere údaje
 
@@ -88,7 +95,7 @@ takže se ti nic „nepřečte".
 **Pozor na objem dat u historie DEků.** Rozpis pohybů po měsících se bere z poslední tabulky na
 `sluzby/sluzby_prehled.asp`, jenže před ní leží dlouhá historie ukončených služeb. Při prvním
 čtení účtu se proto stáhne zhruba **půl megabajtu**, pak asi **150 kB denně na účet** — čte se
-nejvýš jednou za 20 hodin a vždycky jen po poslední už známý záznam. Na mobilních datech
+nejvýš jednou za 20 hodin (dřív jen tehdy, když stav DEků nesedí s posledním pohybem) a vždycky jen po poslední už známý záznam. Na mobilních datech
 to stojí za zmínku.
 
 **Co skript sám odesílá:** jen přihlášení. Udělá to po kliknutí na „Přihlásit" a v řetězu

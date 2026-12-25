@@ -1,14 +1,17 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.40
-// @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště Tampermonkey.
+// @version      1.55
+// @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště rozšíření.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
 // @match        https://www.darkelf.sk/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
+// @grant        GM.getValue
+// @grant        GM.setValue
+// @grant        GM.deleteValue
 // @grant        unsafeWindow
 // @homepageURL  https://github.com/goringardevang-alt/darkelf-spravce-uctu
 // @supportURL   https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -17,21 +20,69 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.40
+// Dark Elf - Správce účtů v1.55
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
 // ─────────────────────────────────────────────────────────────
 
-(function () {
+(async function () {
     'use strict';
 
     const K_UCTY = 'ucty', K_PRIHLASENI = 'prihlaseni', K_STAVY = 'stavy', K_SBER = 'sber', K_ZASKRT = 'zaskrtnuti',
         K_FRONTA = 'fronta', K_FILTR = 'filtr', K_ROZBALENO = 'rozbaleno', K_PEKLO = 'peklo', K_REG_PUVODNI = 'regPuvodni',
         K_HISTORIE = 'historie';
-    const cti = (k, v) => { try { const x = GM_getValue(k); return x === undefined ? v : x; } catch (e) { return v; } };
-    const pis = (k, v) => { try { GM_setValue(k, v); } catch (e) {  } };
-    const smaz = k => { try { GM_deleteValue(k); } catch (e) {  } };
+
+    const SYNCHRONNE = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+    const API = !SYNCHRONNE && typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function' &&
+        typeof GM.setValue === 'function' ? GM : null;
+    const KLICE = [K_UCTY, K_PRIHLASENI, K_STAVY, K_SBER, K_ZASKRT, K_FRONTA, K_FILTR, K_ROZBALENO, K_PEKLO,
+        K_REG_PUVODNI, K_HISTORIE];
+    let uklada = SYNCHRONNE || !!API;
+    let zapisJde = uklada;
+    const pamet = {}, verze = {}, cekaZapis = new Set();
+
+    const zPameti = k => { try { return pamet[k] === undefined ? undefined : JSON.parse(pamet[k]); } catch (e) { return undefined; } };
+    function posli(k, akce) {
+        verze[k] = (verze[k] || 0) + 1;
+        let p;
+        try { p = Promise.resolve(akce()); } catch (e) { p = Promise.reject(e); }
+        const q = p.then(() => true, () => false).then(ok => { cekaZapis.delete(q); zapisJde = ok; return ok; });
+        cekaZapis.add(q);
+    }
+    const nejdyl = (p, ms, jinak) => Promise.race([p, new Promise(r => setTimeout(() => r(jinak), ms))]);
+
+    const zapsano = () => nejdyl(Promise.all([...cekaZapis]).then(v => v.every(Boolean)), 3000, false);
+
+    async function obnovPamet(klice) {
+        if (!uklada) return false;
+        await zapsano();
+        let jine = false;
+        await nejdyl(Promise.all((klice || KLICE).map(async k => {
+            const v0 = verze[k];
+            const x = await API.getValue(k);
+            if (verze[k] !== v0) return;
+            const t = typeof x === 'string' ? x : undefined;
+            if (t !== pamet[k]) { pamet[k] = t; jine = true; }
+        })).catch(() => {  }), 5000);
+        return jine;
+    }
+    const cti = (k, v) => {
+        try { const x = API ? zPameti(k) : GM_getValue(k); return x === undefined ? v : x; } catch (e) { return v; }
+    };
+    const pis = (k, v) => {
+        if (!uklada) { zapisJde = false; return; }
+        if (API) { const t = JSON.stringify(v); pamet[k] = t; posli(k, () => API.setValue(k, t)); return; }
+        try { GM_setValue(k, v); zapisJde = true; } catch (e) { zapisJde = false; }
+    };
+    const smaz = k => {
+        if (!uklada) return;
+        if (API) { pamet[k] = undefined; posli(k, () => API.deleteValue(k)); return; }
+        try { GM_deleteValue(k); } catch (e) {  }
+    };
+    const NEUKLADA = API ? 'Úložiště rozšíření neodpovědělo, takže se teď nic neukládá. Obnov stránku.'
+        : 'Tvoje rozšíření Správci neumožňuje ukládat, po obnovení stránky by účty zmizely. ' +
+          'Použij Tampermonkey, Violentmonkey, Stay nebo Userscripts.';
 
     const STRANKA = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
@@ -39,13 +90,27 @@
         if (STRANKA.__deSpravceUctu) return;
         STRANKA.__deSpravceUctu = true;
     } catch (e) {  }
+
+    if (API) {
+        uklada = await nejdyl(Promise.all(KLICE.map(async k => {
+            const x = await API.getValue(k);
+            pamet[k] = typeof x === 'string' ? x : undefined;
+        })).then(() => true, () => false), 5000, false);
+    }
     const stejneJmeno = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+    function nastavHeslo(u, heslo) {
+        if (heslo === u.heslo) return;
+        u.heslo = heslo;
+        u.hesloOd = Date.now();
+    }
 
     function odesliPrihlaseni(u) {
         pis(K_PRIHLASENI, { id: u.id, jmeno: u.jmeno, t: Date.now() });
         const f = document.createElement('form');
         f.method = 'post';
         f.action = '/login.asp';
+        f.className = 'de_su_odeslani';
         f.style.display = 'none';
         [['de_name', u.jmeno], ['de_password', u.heslo], ['login_submit', 'Přihlásit mým účtem']].forEach(([nazev, hodnota]) => {
             const i = document.createElement('input');
@@ -53,7 +118,8 @@
             f.appendChild(i);
         });
         document.body.appendChild(f);
-        f.submit();
+
+        if (API) zapsano().then(() => f.submit()); else f.submit();
     }
 
     const FRONTA_PLATI = 5 * 60e3;
@@ -125,6 +191,19 @@
         const h = hisUctu(id);
         if (h.ver !== HIST_VERZE) return id;
         return Date.now() - (h.deKdy || 0) > 20 * 3600e3 ? id : null;
+    }
+
+    function historieNesedi(id, de) {
+        if (de == null) return false;
+        const h = hisUctu(id);
+        if (h.ver !== HIST_VERZE || !h.de || !h.de.length || h.de[0].z == null) return false;
+        if (Math.abs(h.de[0].z - de) < 0.005) return false;
+        return h.deCteno !== de;
+    }
+    function oznacHistoriiPri(id, de) {
+        const h = historie(), z = h[id] = h[id] || {};
+        z.deCteno = de;
+        pis(K_HISTORIE, h);
     }
     const historie = () => cti(K_HISTORIE, {});
     const hisUctu = id => historie()[id] || {};
@@ -199,12 +278,13 @@
     }
 
     const KATEGORIE = [
-        ['utraceno', 'utraceno'], ['zeHry', 'ze hry'], ['koupeno', 'koupeno'],
-        ['mezi', 'mezi účty'], ['ostatni', 'od ostatních'],
+        ['utraceno', 'utraceno'], ['zeHry', 'ze hry'], ['aukce', 'aukce'], ['koupeno', 'koupeno'],
+        ['mezi', 'mezi účty'], ['ostatni', 's ostatními'],
     ];
+
     function vlastniJmena() {
         const st = cti(K_STAVY, {}), ven = [];
-        cti(K_UCTY, []).forEach(u => {
+        cti(K_UCTY, []).filter(u => !u.cizi).forEach(u => {
             const x = st[u.id] || {};
             [u.jmeno, x.nick, x.vladce].forEach(j => { if (j) ven.push(String(j).trim().toLowerCase()); });
         });
@@ -216,6 +296,8 @@
             return vlastni.indexOf(String(x.s || '').trim().toLowerCase()) >= 0 ? 'mezi' : 'ostatni';
         }
         if (pozn.indexOf('banky') >= 0) return 'koupeno';
+
+        if (pozn.indexOf('aukce') === 0) return 'aukce';
         return x.c < 0 ? 'utraceno' : 'zeHry';
     }
     const MESICE_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec',
@@ -352,7 +434,10 @@
                 okno.hotovo((sb && sb.text) || 'hotovo', true);
 
                 await new Promise(r => setTimeout(r, 800));
-                if (!dalsiZFronty()) location.href = '/ligy.asp';
+                if (!dalsiZFronty()) {
+                    if (API) await zapsano();
+                    location.href = '/ligy.asp';
+                }
             } else {
                 okno.hotovo((sb && sb.text) || 'Údaje se nenačetly — tuhle stránku neznám.', !!(sb && sb.ok));
             }
@@ -404,8 +489,18 @@
     if (!/^\/(index\.asp|ligy\.asp)?$/i.test(location.pathname)) return;
     const NA_LIGACH = /ligy\.asp$/i.test(location.pathname);
 
+    const TELEFON = matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches;
+
     let ucty = cti(K_UCTY, []);
     const ulozUcty = () => pis(K_UCTY, ucty);
+
+    function kdyzUlozeno(hotovo) {
+        const konec = ok => {
+            if (ok) hotovo();
+            else hlasUcty(uklada ? 'Uložit se to nepovedlo, úložiště rozšíření hlásí chybu. Zkus to znovu.' : NEUKLADA, '#f66');
+        };
+        if (API && uklada) zapsano().then(konec); else konec(zapisJde);
+    }
     const ucetId = id => ucty.find(u => u.id === id) || null;
     const $ = id => document.getElementById(id);
 
@@ -415,14 +510,6 @@
 
     let rezimUprav = false;
 
-    let obnova = null;
-    const zrusObnovu = () => { if (obnova) { clearTimeout(obnova); obnova = null; } };
-    const naplanujObnovu = () => {
-        zrusObnovu();
-        const s = document.getElementById('de_su_stav');
-        if (s) s.append(' Obnovuji stránku…');
-        obnova = setTimeout(() => location.reload(), 500);
-    };
     const SLOUPCE = [
         ['liga', 'Liga'], ['den', 'Den'],
         ['zemi', 'Země', 'Počet zemí a změna proti včerejšku. Je to jen v liště hry, takže se vyplní, až na ten účet vlezeš — ne po pouhém přihlášení.'],
@@ -476,9 +563,10 @@
         td.append(m);
     }
 
+    const KOMENTAR_PLATI = 24 * 3600e3;
     function bunkaPosty(td, s) {
-        const dnes = s.komentar && new Date(s.komentar).toDateString() === new Date().toDateString();
-        if (s.posta == null && !dnes) { td.textContent = '–'; return; }
+        const cerstvy = !!s.komentar && Date.now() - s.komentar < KOMENTAR_PLATI;
+        if (s.posta == null && !cerstvy) { td.textContent = '–'; return; }
         const obr = (src, title) => {
             const i = el('img', { src, title, alt: '' });
             i.style.cssText = 'vertical-align:middle;margin:0 2px';
@@ -490,10 +578,10 @@
             td.append(ob);
             if (s.posta > 0) td.append(el('span', { className: 'de_su_pocet', textContent: String(s.posta) }));
         }
-        if (dnes) {
-            const d = new Date(s.komentar);
-            const k = obr('/images/cejchy/150.gif', 'Nový komentář k lize' + (s.liga ? ' ' + s.liga : '') + ' (dnes ' +
-                d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ')');
+        if (cerstvy) {
+
+            const k = obr('/images/cejchy/150.gif',
+                'Nový komentář k lize' + (s.liga ? ' ' + s.liga : '') + ' (' + kdy(s.komentar) + ')');
             k.className = 'de_su_komentar';
             td.append(k);
         }
@@ -532,8 +620,57 @@
         return m;
     }
 
+    function rozvrhyLig() {
+        const m = {};
+        [].forEach.call(document.querySelectorAll('span[id^="tip"]'), e => {
+            const t = e.textContent;
+            const d = /Akční liga/i.test(t) && t.match(/Herní den\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/i);
+            const vikend = !/;\s*Ne\s*;[^;]*;[^;]*;?\s*$/.test(t);
+            if (d) m[e.id.slice(3)] = { od: d[1] * 60 + Number(d[2]), do: d[3] * 60 + Number(d[4]), vikend };
+            else if (!vikend) m[e.id.slice(3)] = { vikend };
+        });
+        return m;
+    }
+    let rozvrhy = null;
+
+    function rozvrhUctu(s) {
+        if (!s || s.mimoLigu || !s.liga) return null;
+        if (!rozvrhy) rozvrhy = rozvrhyLig();
+        return rozvrhy[String(s.liga)] || null;
+    }
+    const jeAkcni = r => r.od != null;
+    const hrajeDen = (r, d) => r.vikend || (d.getDay() !== 0 && d.getDay() !== 6);
+
+    function dalsiPrepocet(r, t) {
+        const d = new Date(t);
+        if (!jeAkcni(r)) {
+            do { d.setHours(24, 0, 0, 0); } while (!hrajeDen(r, d));
+            return d.getTime();
+        }
+        d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0);
+        for (let i = 0; i < 400; i++) {
+            d.setMinutes(d.getMinutes() + 15);
+            const m = d.getHours() * 60 + d.getMinutes();
+            if (hrajeDen(r, d) && (r.od < r.do ? m >= r.od && m < r.do : m >= r.od || m < r.do)) return d.getTime();
+        }
+        return Infinity;
+    }
+    const hodiny = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+    const popisRozvrhu = r => [jeAkcni(r) ? 'Akční liga, hraje se ' + hodiny(r.od) + '–' + hodiny(r.do) + ', přepočet každých 15 minut' : '',
+        r.vikend ? '' : 'O víkendu se nehraje: v noci na sobotu a na neděli není přepočet'].filter(Boolean).join('. ');
+
+    function stareUdaje(s) {
+        if (!s.t) return false;
+        const r = rozvrhUctu(s);
+        if (!r) return new Date(s.t).toDateString() !== new Date().toDateString();
+        const z = new Date();
+        z.setHours(0, jeAkcni(r) ? r.od : 0, 0, 0);
+        while (z.getTime() > Date.now() || !hrajeDen(r, z)) z.setDate(z.getDate() - 1);
+        return s.t < z.getTime();
+    }
+
     function barvaRadku(s, stavLig) {
-        if (s.t && new Date(s.t).toDateString() !== new Date().toDateString()) return SEDA_RADKU;
+        if (stareUdaje(s)) return SEDA_RADKU;
         const l = s.liga == null || s.liga === '' ? null : stavLig[String(s.liga).toUpperCase()];
         return l && BARVA_LIGY[l] ? BARVA_LIGY[l] : '';
     }
@@ -541,12 +678,32 @@
     const ligaRadku = s => (s.mimoLigu ? 'v pekle' : (s.liga == null || s.liga === '' ? '' : String(s.liga)));
     const mojeUcty = () => ucty.filter(u => !u.cizi);
 
-    const odehranoDnes = (zaskrt, id) => ((zaskrt || {})[id] || {}).odehrano === dnesKlic();
+    const odehranoDnes = (zaskrt, id, s) => {
+        const z = (zaskrt || {})[id] || {}, r = rozvrhUctu(s);
+        if (!z.odehrano) return false;
+        return r && z.t ? dalsiPrepocet(r, z.t) > Date.now() : z.odehrano === dnesKlic();
+    };
+
+    let vyprsi = null;
+    function hlidejPrepocet(zaskrt, stavy) {
+        clearTimeout(vyprsi);
+        const casy = mojeUcty().filter(u => rozvrhUctu(stavy[u.id]) && (zaskrt[u.id] || {}).t && odehranoDnes(zaskrt, u.id, stavy[u.id]))
+            .map(u => dalsiPrepocet(rozvrhUctu(stavy[u.id]), zaskrt[u.id].t));
+        const nejdriv = Math.min(...casy);
+        if (!isFinite(nejdriv)) return;
+        const zkus = () => {
+            if (upravuji !== null || rezimUprav) return;
+            const a = document.activeElement;
+            if (a && a.type === 'text' && [tabulka, tabulka2].some(t => t && t.contains(a))) { vyprsi = setTimeout(zkus, 10e3); return; }
+            vykresliUcty();
+        };
+        vyprsi = setTimeout(zkus, Math.max(0, nejdriv - Date.now()) + 500);
+    }
     function poradiMych() {
         const m = mojeUcty();
         if (rezimUprav) return m;
         const st = cti(K_STAVY, {}), zs = cti(K_ZASKRT, {});
-        const skupina = u => (st[u.id] || {}).mimoLigu ? 2 : odehranoDnes(zs, u.id) ? 1 : 0;
+        const skupina = u => (st[u.id] || {}).mimoLigu ? 2 : odehranoDnes(zs, u.id, st[u.id]) ? 1 : 0;
         return m.slice().sort((a, b) => skupina(a) - skupina(b));
     }
 
@@ -558,7 +715,7 @@
             const u = ucty.find(x => x.id === r.dataset.id);
             if (!u) return;
             const h = r.querySelector('.de_su_h_heslo');
-            if (h && h.value) u.heslo = h.value;
+            if (h && h.value) nastavHeslo(u, h.value);
         });
         ulozUcty();
     }
@@ -580,12 +737,9 @@
         if (koncime) posbirejHromadne();
         rezimUprav = !rezimUprav;
         upravuji = null;
-        zrusObnovu();
         vykresliUcty();
         if (koncime) {
-
-            hlasUcty('Uloženo.', '#6f6');
-            naplanujObnovu();
+            kdyzUlozeno(() => hlasUcty('Uloženo.', '#6f6'));
         } else {
             hlasUcty('Úpravy: heslo přepiš v řádku, pořadí měň šipkami. Prázdné heslo = beze změny.');
         }
@@ -640,8 +794,7 @@
         const pr = cti(K_PRIHLASENI, null);
         if (pr && pr.id === id) smaz(K_PRIHLASENI);
         vykresliUcty();
-        hlasUcty('Účet ' + u.jmeno + ' smazán i s heslem.', '#fc6');
-        naplanujObnovu();
+        kdyzUlozeno(() => hlasUcty('Účet ' + u.jmeno + ' smazán i s heslem.', '#fc6'));
     }
     const ciziUcty = () => ucty.filter(u => u.cizi);
     let tabulka = null, tabulka2 = null;
@@ -677,16 +830,73 @@
         };
         tabulka.addEventListener('keydown', naKlavesu);
         tabulka2.addEventListener('keydown', naKlavesu);
+        stylMobilu();
 
         const f = document.forms.form_de_login;
-
-        if (f) f.addEventListener('input', zrusObnovu);
         if (f) f.addEventListener('submit', () => {
             const jm = f.elements.de_name && f.elements.de_name.value.trim();
             if (!jm) return;
             const u = cti(K_UCTY, []).find(x => stejneJmeno(x.jmeno, jm));
             pis(K_PRIHLASENI, { id: u ? u.id : null, jmeno: u ? u.jmeno : jm, t: Date.now() });
         });
+    }
+
+    function stylMobilu() {
+        if (document.getElementById('de_su_mobil')) return;
+        const T = '#de_su_tabulka:not(.de_su_upravy)', T2 = '#de_su_tabulka2', OBE = [T, T2];
+        const kazda = s => OBE.map(t => t + ' ' + s).join(',');
+        const poradi = (t, tr, p) => Object.keys(p).map(k => t + ' tr.' + tr + '>td.' + k + '{order:' + p[k] + '}').join('');
+        const popisky = (t, tr, p) => Object.keys(p).map(k => t + ' tr.' + tr + '>td.' + k + '::before{content:"' + p[k] + ' ";color:#888888}').join('');
+        const st = document.createElement('style');
+        st.id = 'de_su_mobil';
+        st.textContent = '@media screen and (max-width: 768px) {' +
+            '#de_su_tabulka,#de_su_tabulka2{width:auto !important;max-width:100%;box-sizing:border-box}' +
+            '#de_su_tabulka.de_su_upravy{display:block;overflow-x:auto}' +
+            OBE.join(',') + '{display:block;padding:6px}' +
+            kazda('>tbody') + '{display:block}' +
+            kazda('tr') + '{display:block}' +
+            kazda('tr>td') + '{display:block;border:0;text-align:left}' +
+
+            T + ' td.de_su_patka{display:flow-root;height:auto !important}' +
+            kazda('input.butt_min') + '{height:auto;padding:7px 10px;font-size:14px;margin:2px 0}' +
+
+            T + ' tr.de_su_zahlavi{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}' +
+            T + ' tr.de_su_zahlavi>td{height:auto !important;width:auto !important;padding:2px 4px}' +
+            T + ' tr.de_su_zahlavi>td:not([data-sl="de"]):not([data-sl="hrdinu"]):not([data-sl="akce"]){display:none}' +
+            T + ' tr.de_su_zahlavi>td>div{display:inline;margin-left:5px}' +
+            T + ' tr.de_su_zahlavi>td[data-sl="akce"]{margin-left:auto}' +
+            T2 + ' tr.de_su_zahlavi{display:none}' +
+
+            T + ' tr.de_su_radek,' + T2 + ' tr.de_su_radek2{display:flex;flex-wrap:wrap;align-items:baseline;' +
+            'gap:3px 10px;margin:0 0 8px;padding:8px 10px;border:1px solid #660000;border-radius:6px;background:rgba(0,0,0,.35)}' +
+            T + ' tr.de_su_radek::before,' + T + ' tr.de_su_radek::after,' + T2 + ' tr.de_su_radek2::before' +
+            '{content:"";flex-basis:100%;height:0}' +
+            T + ' tr.de_su_radek::before{order:5}' + T + ' tr.de_su_radek::after{order:13}' +
+            T2 + ' tr.de_su_radek2::before{order:4}' +
+            T + ' tr.de_su_radek>td,' + T2 + ' tr.de_su_radek2>td{display:block;border:0 !important;padding:0 !important;' +
+            'width:auto !important;height:auto !important;font-size:12px}' +
+            poradi(T, 'de_su_radek', { de_su_ucet: 1, de_su_liga: 2, de_su_den: 3, de_su_akce: 4, de_su_kola: 6, de_su_zemi: 7,
+                de_su_zlato: 8, de_su_mana: 9, de_su_de: 10, de_su_hrdinu: 11, de_su_posta: 12,
+                de_su_sluzby: 14, de_su_odehrano: 15, de_su_kdy: 16 }) +
+            popisky(T, 'de_su_radek', { de_su_den: 'den', de_su_kola: 'kola', de_su_zemi: 'zemí', de_su_zlato: 'zlato',
+                de_su_mana: 'mana', de_su_de: 'DE', de_su_hrdinu: 'hrdinů' }) +
+            poradi(T2, 'de_su_radek2', { de_su_ucet2: 1, de_su2_liga: 2, de_su_akce2: 3, de_su2_nick: 5, de_su2_aliance: 6,
+                de_su2_zlato: 7, de_su2_mana: 8, de_su2_sk: 9, de_su2_kouzla: 10, de_su_kdy2: 11 }) +
+            popisky(T2, 'de_su_radek2', { de_su2_zlato: 'zlato', de_su2_mana: 'mana', de_su2_sk: 'SK', de_su2_kouzla: 'kouzla' }) +
+            T + ' tr.de_su_radek>td.de_su_ucet,' + T2 + ' tr.de_su_radek2>td.de_su_ucet2{flex:1 1 auto;font-size:14px}' +
+            T + ' tr.de_su_radek>td.de_su_akce,' + T2 + ' tr.de_su_radek2>td.de_su_akce2{margin-left:auto}' +
+            T + ' tr.de_su_radek>td.de_su_kdy,' + T2 + ' tr.de_su_radek2>td.de_su_kdy2{margin-left:auto;color:#888888}' +
+            T + ' tr.de_su_radek>td.de_su_odehrano::after{content:" odehráno";color:#888888}' +
+            T + ' tr.de_su_radek>td.de_su_odehrano input{width:20px;height:20px;vertical-align:middle;margin:0}' +
+
+            T + ' tr.de_su_odehrany{background:' + PODKLAD_ODEHRANO + '}' +
+            T + ' tr.de_su_odehrany>td{background-color:transparent !important}' +
+
+            kazda('tr.de_su_uprava') + '{display:flex;flex-wrap:wrap;gap:6px;padding:8px 4px}' +
+            kazda('tr.de_su_uprava>td') + '{flex-basis:100%;white-space:normal !important}' +
+            kazda('tr.de_su_uprava input.list_min') + '{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:8px}' +
+            '}';
+        (document.head || document.documentElement).append(st);
     }
     function hlasUcty(text, barva) {
         const s = document.getElementById('de_su_stav');
@@ -736,13 +946,41 @@
         }
     }
 
+    let nakresleno = '';
+    function otisk() {
+        const st = cti(K_STAVY, {}), zs = cti(K_ZASKRT, {});
+        return JSON.stringify([dnesKlic(), [K_UCTY, K_STAVY, K_ZASKRT, K_PRIHLASENI, K_SBER, K_HISTORIE].map(k => cti(k, null)),
+            ucty.map(u => [odehranoDnes(zs, u.id, st[u.id]), stareUdaje(st[u.id] || {})])]);
+    }
+
+    let loginOtevreny = false;
+    function sbalLogin() {
+        const login = TELEFON && document.querySelector('form[name="form_de_login"] table.tab_min');
+        if (!login) return;
+        const sbalit = ucty.some(u => u.heslo);
+        let tl = document.getElementById('de_su_rucne');
+        if (!tl) {
+            tl = hraBtn('', { id: 'de_su_rucne', onclick: () => { loginOtevreny = !loginOtevreny; sbalLogin(); } });
+            tl.style.cssText = 'font-size:14px;padding:7px 10px;margin:8px 0';
+            login.before(tl);
+        }
+        tl.value = (loginOtevreny ? '\u25be' : '\u25b8') + ' Přihlásit ručně';
+        tl.style.display = sbalit ? '' : 'none';
+        login.style.display = sbalit && !loginOtevreny ? 'none' : '';
+    }
+
     function vykresliUcty() {
         if (reg) reg.poVykresleni();
         if (!tabulka) return;
+        nakresleno = otisk();
+        sbalLogin();
 
-        const p = cti(K_PRIHLASENI, null), stavy = cti(K_STAVY, {}), zaskrt = cti(K_ZASKRT, {}), dnes = dnesKlic();
+        const p = cti(K_PRIHLASENI, null), stavy = cti(K_STAVY, {}), zaskrt = cti(K_ZASKRT, {});
+        hlidejPrepocet(zaskrt, stavy);
         const stavLig = stavyLig();
         tabulka.textContent = '';
+
+        tabulka.classList.toggle('de_su_upravy', rezimUprav);
         const tb = el('tbody');
         tabulka.append(tb);
         const h1 = tb.insertRow();
@@ -754,11 +992,13 @@
             el('span', { textContent: '( údaje se zapíšou po přihlášení a ve hře )' }));
         titul.lastChild.style.fontWeight = 'normal';
         const h2 = tb.insertRow();
-        h2.className = 'n';
+        h2.className = 'n de_su_zahlavi';
+
+        const klicZahlavi = ['ucet', ...SLOUPCE.map(s => s[0]), ...ZASKRT.map(s => s[0]), 'posta', 'kdy', 'akce'];
         [['Účet'], ...SLOUPCE.map(s => [s[1], s[2]]), ...ZASKRT.map(s => [s[1], s[2]]),
             ['Pošta', 'Nepřečtená pošta podle lišty — pošta se kvůli tomu neotvírá'],
             ['Stav k', 'Kdy se údaje naposledy přečetly (po přihlášení nebo ve hře)'], ['']]
-            .forEach(([t, title]) => { const td = h2.insertCell(); td.textContent = t; if (title) td.title = title; td.style.height = '30px'; });
+            .forEach(([t, title], i) => { const td = h2.insertCell(); td.textContent = t; if (title) td.title = title; td.style.height = '30px'; td.dataset.sl = klicZahlavi[i]; });
 
         souctyVZahlavi(h2, poradiMych(), stavy);
 
@@ -817,6 +1057,7 @@
                     else if (s.liga != null && s.liga !== '') {
                         td.style.fontSize = '14px';
                         td.style.fontWeight = 'bold';
+                        if (rozvrhUctu(s)) td.title = popisRozvrhu(rozvrhUctu(s));
                     }
                 }
 
@@ -860,10 +1101,11 @@
                 const td = tr.insertCell();
                 td.className = 'de_su_' + k;
 
-                const ch = el('input', { type: 'checkbox', title, checked: (zaskrt[u.id] || {})[k] === dnes });
+                const ch = el('input', { type: 'checkbox', checked: odehranoDnes(zaskrt, u.id, s),
+                    title: rozvrhUctu(s) ? 'Zaškrtáváš sám, s příštím přepočtem ligy se odškrtne' : title });
                 ch.onchange = () => {
                     const z = cti(K_ZASKRT, {});
-                    z[u.id] = Object.assign({}, z[u.id], { [k]: ch.checked ? dnesKlic() : '' });
+                    z[u.id] = Object.assign({}, z[u.id], { [k]: ch.checked ? dnesKlic() : '', t: Date.now() });
                     pis(K_ZASKRT, z);
 
                     vykresliUcty();
@@ -879,12 +1121,13 @@
             k.textContent = s.t ? kdy(s.t) : '–';
             if (s.t && Date.now() - s.t > 20 * 3600e3) k.style.color = '#777777';
             const c = tr.insertCell();
+            c.className = 'de_su_akce';
             c.style.whiteSpace = 'nowrap';
             c.append(hraBtn('Přihlásit', { className: 'butt_min de_su_login', disabled: !u.heslo,
                 title: u.heslo ? 'Přihlásí tenhle účet v této kartě (ostatní karty hry ho po obnovení převezmou taky)'
                     : 'Účet nemá uložené heslo — doplň ho tužkou v záhlaví.', onclick: () => prihlas(u.id) }));
 
-            if (odehranoDnes(zaskrt, u.id)) {
+            if (odehranoDnes(zaskrt, u.id, s)) {
                 tr.classList.add('de_su_odehrany');
                 [].forEach.call(tr.cells, td => { td.style.backgroundColor = PODKLAD_ODEHRANO; });
             }
@@ -897,12 +1140,13 @@
             td.textContent = 'Zatím žádný účet.';
         }
         const pat = tb.insertRow().insertCell();
+        pat.className = 'de_su_patka';
         pat.colSpan = POCET_SLOUPCU;
         pat.style.cssText = 'height:26px;text-align:left;padding-left:8px';
         if (rezimUprav) {
             pat.append(hraBtn('Hotovo', { id: 'de_su_hotovo', onclick: prepniRezim }), ' ');
         } else if (upravuji === null) {
-            pat.append(hraBtn('+ Přidat účet', { id: 'de_su_pridat', onclick: () => { zrusObnovu(); upravuji = ''; upravujiCizi = false; vykresliUcty(); hlasUcty(''); } }), ' ');
+            pat.append(hraBtn('+ Přidat účet', { id: 'de_su_pridat', onclick: () => { upravuji = ''; upravujiCizi = false; vykresliUcty(); hlasUcty(''); } }), ' ');
             pat.append(hraBtn('Načíst data', { id: 'de_su_nacist', onclick: nacistVse,
                 title: 'Postupně se přihlásí na každý účet s heslem a obnoví jeho údaje. Skončí tady, přihlášený posledním z nich.' }), ' ');
             if (vPekleCelkem) {
@@ -1028,7 +1272,7 @@
         }
 
         const h2 = tb.insertRow();
-        h2.className = 'n';
+        h2.className = 'n de_su_zahlavi';
         [['Login', 'Přihlašovací jméno'], ...SLOUPCE2.map(x => [x[1], x[2]]), ['Stav k', 'Kdy se údaje naposledy přečetly'], ['']]
             .forEach(([t, title]) => { const td = h2.insertCell(); td.textContent = t; if (title) td.title = title; td.style.height = '30px'; });
 
@@ -1060,7 +1304,7 @@
                 if (!x) return;
                 x.oblibeny = !x.oblibeny;
                 ulozUcty();
-                vykresliCizi();
+                vykresliUcty();
             };
             a.append(hv, el('span', { className: 'de_su_nick2', textContent: u.jmeno }));
             SLOUPCE2.forEach(([k]) => {
@@ -1074,13 +1318,14 @@
             kd.textContent = s.t ? kdy(s.t) : '–';
             if (s.t && Date.now() - s.t > 20 * 3600e3) kd.style.color = '#777777';
             const c = tr.insertCell();
+            c.className = 'de_su_akce2';
             c.style.whiteSpace = 'nowrap';
             c.append(
                 hraBtn('Přihlásit', { className: 'butt_min de_su_login2', disabled: !u.heslo,
                     title: u.heslo ? 'Přihlásí tenhle účet v této kartě' : 'Účet nemá uložené heslo', onclick: () => prihlas(u.id) }),
                 ' ',
                 hraBtn('\u270e', { className: 'butt_min de_su_upravit2', title: 'Upravit / smazat',
-                    onclick: () => { zrusObnovu(); upravuji = u.id; upravujiCizi = true; mazani = false; vykresliUcty(); hlasUcty(''); } }));
+                    onclick: () => { upravuji = u.id; upravujiCizi = true; mazani = false; vykresliUcty(); hlasUcty(''); } }));
         });
         if (upravuji === '' && upravujiCizi) radekUprav(tb, null, true);
         else if (!vsechny.length) {
@@ -1094,7 +1339,7 @@
         pat.style.cssText = 'height:26px;text-align:left;padding-left:8px';
         if (upravuji === null) {
             pat.append(hraBtn('+ Přidat účet', { id: 'de_su_pridat2',
-                onclick: () => { zrusObnovu(); upravuji = ''; upravujiCizi = true; vykresliUcty(); hlasUcty(''); } }), ' ');
+                onclick: () => { upravuji = ''; upravujiCizi = true; vykresliUcty(); hlasUcty(''); } }), ' ');
         }
         filtrujCizi();
     }
@@ -1124,6 +1369,7 @@
         }
     }
     function ulozUcet() {
+        if (!uklada) { hlasUcty(NEUKLADA, '#f66'); return; }
         const jmeno = $('de_su_jmeno').value.trim(), heslo = $('de_su_heslo').value;
         $('de_su_heslo').value = '';
         if (!jmeno) { hlasUcty('Vyplň jméno.', '#f66'); return; }
@@ -1132,17 +1378,18 @@
         let u = ucetId(upravuji);
         if (u) {
             u.jmeno = jmeno;
-            if (heslo) u.heslo = heslo;
+            if (heslo) nastavHeslo(u, heslo);
         } else {
-            u = { id: Math.random().toString(36).slice(2, 10), jmeno, heslo };
+            u = { id: Math.random().toString(36).slice(2, 10), jmeno, heslo: '' };
+            nastavHeslo(u, heslo);
             if (upravujiCizi) u.cizi = true;
             ucty.push(u);
         }
         ulozUcty();
         upravuji = null;
         vykresliUcty();
-        hlasUcty('Uloženo: ' + jmeno + (u.heslo ? ' (heslo v úložišti Tampermonkey ✓)' : ' — bez hesla, přihlásit ani registrovat nepůjde.'), u.heslo ? '#6f6' : '#fc6');
-        naplanujObnovu();
+        kdyzUlozeno(() =>
+            hlasUcty('Uloženo: ' + jmeno + (u.heslo ? ' (heslo v úložišti rozšíření ✓)' : ' — bez hesla, přihlásit ani registrovat nepůjde.'), u.heslo ? '#6f6' : '#fc6'));
     }
 
     function smazUcet() {
@@ -1154,7 +1401,20 @@
         smazPodleId(u.id);
     }
 
-    window.addEventListener('focus', () => { if (upravuji !== null) return; ucty = cti(K_UCTY, []); vykresliUcty(); });
+    const poNavratu = () => {
+        if (upravuji !== null || rezimUprav || !tabulka) return;
+        ucty = cti(K_UCTY, []);
+        if (otisk() !== nakresleno) vykresliUcty();
+    };
+    const obnovPoNavratu = () => obnovPamet().then(poNavratu);
+    window.addEventListener('focus', () => { if (API) obnovPoNavratu(); else poNavratu(); });
+
+    window.addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+
+        document.querySelectorAll('form.de_su_odeslani').forEach(f => f.remove());
+        if (API) obnovPoNavratu(); else poNavratu();
+    });
 
     function prihlas(id) {
         const u = ucetId(id);
@@ -1172,7 +1432,6 @@
             hlasUcty('Tahle karta čeká na registraci — odchodem ze stránky by čekání skončilo. Načti to v jiné kartě.', '#f66');
             return;
         }
-        zrusObnovu();
 
         const sHeslem = cti(K_UCTY, []).filter(u => u.heslo && !u.cizi);
         if (!sHeslem.length) { hlasUcty('Žádný účet nemá uložené heslo, není se kam přihlásit.', '#fc6'); return; }
@@ -1189,7 +1448,11 @@
             const pole = f && f.elements.de_name;
             if (pole) {
                 const puvodni = pole.focus;
-                pole.focus = function (o) { return puvodni.call(this, Object.assign({ preventScroll: true }, o || {})); };
+                if (TELEFON) {
+                    pole.focus = function () {  };
+
+                    if (STRANKA.document.activeElement === pole) pole.blur();
+                } else pole.focus = function (o) { return puvodni.call(this, Object.assign({ preventScroll: true }, o || {})); };
             }
         } catch (e) {  }
     }
@@ -1199,6 +1462,7 @@
         smaz(K_FRONTA);
         hlasUcty('Načítání účtů skončilo dřív, zbývalo ' + zbytekFronty.zbyva.length + ' z ' + zbytekFronty.celkem + '. Zkus to znovu.', '#fc6');
     }
+    if (!uklada) hlasUcty(NEUKLADA, '#f66');
 
     function hlasSber(text, ok) { pis(K_SBER, { t: Date.now(), text, ok: !!ok }); }
 
@@ -1211,7 +1475,9 @@
         const mid = odkaz && (odkaz.getAttribute('href') || '').match(/[?&]hrac=(\d+)/);
         const idZListy = mid ? mid[1] : null;
 
-        const U = await pockejNaJadro(12);
+        const znamy = idZListy && Object.values(cti(K_STAVY, {})).some(x => x && String(x.idHrace) === idZListy);
+        const U = await pockejNaJadro(znamy ? 4 : 12);
+        if (API) await obnovPamet();
         const h = {};
         const vstup = ((U && U.Prihlaseni && U.Prihlaseni.precti && U.Prihlaseni.precti()) || {}).ts || 0;
         const kdo = { id: idZListy, jmeno: null, id_aliance: null };
@@ -1252,6 +1518,7 @@
                 maSnimek = zeSnimku();
                 if (!maSnimek) { await pockejNaSnimek(15000); maSnimek = zeSnimku(); }
             }
+            if (API) await obnovPamet();
             if (maSnimek) u = proHru();
         }
         if (!u) {
@@ -1272,13 +1539,14 @@
         })();
         const zapis = zmena => zapisStav(u.id, zmena);
         let posledni = '';
+        const zListy = () => Object.assign({
+            nick: kdo.jmeno, idHrace: kdo.id, mimoLigu: h.liga ? false : null,
+            liga: h.liga != null && h.liga !== '' ? String(h.liga) : null,
+            den: h.den != null && h.den !== '' ? Number(h.den) : null,
+            aliance,
+        }, prectiListu(document) || {});
         const lista = vzdy => {
-            const z = Object.assign({
-                nick: kdo.jmeno, idHrace: kdo.id, mimoLigu: h.liga ? false : null,
-                liga: h.liga != null && h.liga !== '' ? String(h.liga) : null,
-                den: h.den != null && h.den !== '' ? Number(h.den) : null,
-                aliance,
-            }, prectiListu(document) || {});
+            const z = zListy();
 
             const otisk = JSON.stringify(z);
             if (!vzdy && otisk === posledni) return null;
@@ -1290,16 +1558,26 @@
         let odlozeno = null;
         new MutationObserver(() => {
             if (odlozeno) return;
-            odlozeno = setTimeout(() => { odlozeno = null; lista(false); }, 2000);
+            odlozeno = setTimeout(async () => {
+                if (API && JSON.stringify(zListy()) !== posledni) await obnovPamet([K_STAVY]);
+                odlozeno = null;
+                lista(false);
+            }, 500);
         }).observe(document.body, { subtree: true, childList: true, characterData: true });
 
-        const klic = vstup || (p && p.t) || new Date().toDateString();
+        if (!API) window.addEventListener('pagehide', () => lista(false));
+
+        const pr = cti(K_PRIHLASENI, null), dnes = new Date().toDateString();
+        const prihlasen = pr && pr.id === u.id ? pr.t : 0;
+        const klic = vstup || prihlasen + '|' + dnes;
         if (zaznam.vstupExtra === klic) return;
-        if (vstup && zaznam.tExtra && zaznam.tExtra >= vstup - 10 * 60e3) return;
+        if (zaznam.tExtra && zaznam.tExtra >= (vstup || prihlasen) - 10 * 60e3 &&
+            (vstup || new Date(zaznam.tExtra).toDateString() === dnes)) return;
         zaznam = zapis({ vstupExtra: klic });
-        const [sl, hrdinu, magie, alianceZe] = await Promise.all([stahniSluzby(chceHistorii(u.id)),
+        const [sl, hrdinu, magie, alianceZe] = await Promise.all([stahniSluzby(u.id),
             kdo.id ? stahniHrdiny(kdo.id) : null, stahniMagii(), aliance ? null : stahniAlianci()]);
         const de = sl.de;
+        if (API) await obnovPamet();
         ulozHistoriiDE(u.id, sl.hisDE);
         ulozHrdiny(u.id, hrdinu);
 
@@ -1427,6 +1705,8 @@
     }
 
     async function pockejNaJadro(pokusu) {
+
+        if (API && typeof unsafeWindow === 'undefined') return null;
         for (let i = 0; i < pokusu; i++) {
             const U = STRANKA.DarkElfUtils && STRANKA.DarkElfUtils.MapAPI ? STRANKA.DarkElfUtils : null;
             if (U) return U;
@@ -1441,6 +1721,7 @@
         if (!data) return;
 
         const U = await pockejNaJadro(12);
+        if (API) await obnovPamet();
         const me = (U && U.MapAPI.getMe()) || { id: null, jmeno: null };
         const h = (U && U.MapAPI.getHeader()) || {};
         const vstup = ((U && U.Prihlaseni && U.Prihlaseni.precti && U.Prihlaseni.precti()) || {}).ts || 0;
@@ -1500,17 +1781,22 @@
         return ven;
     }
 
-    async function stahniSluzby(idProHistorii) {
+    async function stahniSluzby(idUctu) {
+        const nabidka = await stahniText('/sluzby/sluzby.asp');
+        const de = prectiDE(nabidka);
+        const idProHistorii = idUctu && (chceHistorii(idUctu) || historieNesedi(idUctu, de)) ? idUctu : null;
         let konec = konecAktivnich();
         if (idProHistorii) {
             const d = new Date();
             const od = new Date(d.getFullYear(), d.getMonth() - (HIST_MES - 1), 1).getTime();
             konec = konecHistorie(od, znamyZaznam(idProHistorii));
         }
-        const [nabidka, prehled] = await Promise.all([stahniText('/sluzby/sluzby.asp'),
-            stahniText('/sluzby/sluzby_prehled.asp', konec)]);
-        return { de: prectiDE(nabidka), sluzby: prectiSluzby(prehled, ikonkySluzeb(nabidka)),
-            hisDE: idProHistorii ? prectiHistoriiDE(prehled) : null };
+        const prehled = await stahniText('/sluzby/sluzby_prehled.asp', konec);
+        if (API) await obnovPamet([K_HISTORIE]);
+        const hisDE = idProHistorii ? prectiHistoriiDE(prehled) : null;
+
+        if (idProHistorii && de != null && prehled && NADPIS_HIST.test(prehled)) oznacHistoriiPri(idProHistorii, de);
+        return { de, sluzby: prectiSluzby(prehled, ikonkySluzeb(nabidka)), hisDE };
     }
     async function stahniHrdiny(id) {
         const t = await stahniText('/heroes_api.asp?p=' + encodeURIComponent(id));
@@ -1557,10 +1843,11 @@
         const zprava = 'Po přihlášení zapsáno k účtu ' + u.jmeno + ' (vládce ' + vladce + '): ' + popis + '.';
         hlasSber(zprava, true);
 
-        const [sl, hrdinu, lista, magie, aliance] = await Promise.all([stahniSluzby(chceHistorii(u.id)),
+        const [sl, hrdinu, lista, magie, aliance] = await Promise.all([stahniSluzby(u.id),
             idHrace ? stahniHrdiny(idHrace) : null,
             mimo ? null : stahniListu(), mimo ? null : stahniMagii(), mimo ? null : stahniAlianci()]);
         const de = sl.de;
+        if (API) await obnovPamet();
         ulozHistoriiDE(u.id, sl.hisDE);
         ulozHrdiny(u.id, hrdinu);
         zapisStav(u.id, { de, sluzby: sl.sluzby, hrdinu, aliance, tExtra: de != null || hrdinu != null ? Date.now() : null });
@@ -1571,6 +1858,19 @@
         hlasSber(zprava + (chybi.length ? ' Nepodařilo se načíst: ' + chybi.join(', ') + '.' : ''), true);
     }
 
+    function skrytaPole() {
+        let vratit = [];
+        return {
+            pridej(pole, hodnota) {
+                const jm = pole.name;
+                const s = el('input', { type: 'hidden', name: jm, value: hodnota });
+                pole.removeAttribute('name');
+                pole.after(s);
+                vratit.push(() => { s.remove(); pole.name = jm; });
+            },
+            vrat() { vratit.forEach(f => f()); vratit = []; },
+        };
+    }
     function vyberNaRegistraci() {
         const jm = document.getElementById('tb_loginname'), he = document.getElementById('tb_password');
         if (!jm || !he || !jm.form || jm.form !== he.form) return;
@@ -1691,7 +1991,10 @@
         sel.addEventListener('change', zobraz);
         if (ligy) ligy.addEventListener('change', oznacLigy);
 
+        const skryta = skrytaPole();
+        window.addEventListener('pageshow', () => skryta.vrat());
         form.addEventListener('submit', () => {
+            skryta.vrat();
             if (puvodniRezim) {
                 const t = jm.value.trim();
                 if (!t) return;
@@ -1701,10 +2004,11 @@
             }
             const u = vybrany();
             if (!u) return;
-            jm.value = u.jmeno;
-            he.value = u.heslo;
+            skryta.pridej(jm, u.jmeno);
+            skryta.pridej(he, u.heslo);
             pis(K_PRIHLASENI, { id: u.id, jmeno: u.jmeno, t: Date.now() });
         });
         zobraz();
     }
+
 })();
