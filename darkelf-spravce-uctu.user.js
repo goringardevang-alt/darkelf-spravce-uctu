@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.55
+// @version      1.60
 // @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště rozšíření.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
@@ -20,7 +20,7 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.55
+// Dark Elf - Správce účtů v1.60
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -31,13 +31,13 @@
 
     const K_UCTY = 'ucty', K_PRIHLASENI = 'prihlaseni', K_STAVY = 'stavy', K_SBER = 'sber', K_ZASKRT = 'zaskrtnuti',
         K_FRONTA = 'fronta', K_FILTR = 'filtr', K_ROZBALENO = 'rozbaleno', K_PEKLO = 'peklo', K_REG_PUVODNI = 'regPuvodni',
-        K_HISTORIE = 'historie';
+        K_HISTORIE = 'historie', K_HRDINOVE = 'hrdinove';
 
     const SYNCHRONNE = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
     const API = !SYNCHRONNE && typeof GM !== 'undefined' && GM && typeof GM.getValue === 'function' &&
         typeof GM.setValue === 'function' ? GM : null;
     const KLICE = [K_UCTY, K_PRIHLASENI, K_STAVY, K_SBER, K_ZASKRT, K_FRONTA, K_FILTR, K_ROZBALENO, K_PEKLO,
-        K_REG_PUVODNI, K_HISTORIE];
+        K_REG_PUVODNI, K_HISTORIE, K_HRDINOVE];
     let uklada = SYNCHRONNE || !!API;
     let zapisJde = uklada;
     const pamet = {}, verze = {}, cekaZapis = new Set();
@@ -420,6 +420,183 @@
         return bylo ? Math.round(s * 100) / 100 : null;
     }
 
+    const ROZPAD_ORANZOVA = 5, ROZPAD_CERVENA = 3;
+
+    const BARVA_ROZPADU = p => p <= ROZPAD_CERVENA ? 'rgba(255, 0, 0, 0.28)' : 'rgba(255, 140, 0, 0.25)';
+    const HRDINOVE_PO = 30 * 60e3;
+
+    function chceArtefakty(h) {
+        if (!h) return false;
+        if (!h.t || new Date(h.t).toDateString() !== new Date().toDateString()) return true;
+        const po = h.min == null ? Infinity : h.min <= ROZPAD_ORANZOVA ? 2 * 60e3 : h.min <= 15 ? 30 * 60e3 : Infinity;
+        return Date.now() - h.t > po;
+    }
+
+    function prectiArtefakty(t) {
+        if (!t || !/<title>\s*Artefakty hrdiny/i.test(t)) return null;
+        const doc = new DOMParser().parseFromString(t, 'text/html');
+        const naSobe = {};
+        [].forEach.call(doc.querySelectorAll('a[href*="hero_artefacts.asp"] img[title]'), i => {
+            const m = mezery(i.getAttribute('title')).match(/^(.*?)\s*\(\s*(\d+)\s*%/);
+            if (m) naSobe[m[1] + '|' + m[2]] = (naSobe[m[1] + '|' + m[2]] || 0) + 1;
+        });
+        const ven = [];
+        [].forEach.call(doc.querySelectorAll('form[name="form_ar"] th.br[colspan="2"]'), th => {
+            const m = mezery(th.textContent).match(/^(.*?)\s*\(\s*(\d+)\s*%/);
+            if (!m || !Number(m[2])) return;
+            const k = m[1] + '|' + m[2];
+            const oblecen = !!naSobe[k];
+            if (oblecen) naSobe[k]--;
+            ven.push([m[1], Number(m[2]), oblecen]);
+        });
+        return ven;
+    }
+
+    async function ctiArtefakty() {
+        let neco = false;
+        for (const id of Object.keys((cti(K_HRDINOVE, {}).seznam) || {})) {
+
+            if (!chceArtefakty((cti(K_HRDINOVE, {}).seznam || {})[id])) continue;
+            const a = prectiArtefakty(await stahniText('/artefacts_list.asp?h=' + encodeURIComponent(id), null, true));
+            if (!a) break;
+            if (API) await obnovPamet([K_HRDINOVE]);
+            const z = cti(K_HRDINOVE, {}), h = (z.seznam || {})[id];
+            if (!h) continue;
+            h.t = Date.now();
+            h.min = a.length ? Math.min.apply(null, a.map(x => x[1])) : null;
+            h.a = a.filter(x => x[1] <= ROZPAD_ORANZOVA).sort((x, y) => x[1] - y[1]);
+            pis(K_HRDINOVE, z);
+            neco = true;
+        }
+        return neco;
+    }
+
+    const rozpadHrdiny = h => h && h.a && h.a.length ? h.a[0][1] : null;
+
+    function rozpadUctu(seznam, idUctu) {
+        const moji = Object.keys(seznam || {}).map(k => seznam[k]).filter(h => h.u === idUctu && (h.a || []).length);
+        const mins = moji.filter(h => h.l !== 'x').map(rozpadHrdiny);
+        return { min: mins.length ? Math.min.apply(null, mins) : null,
+
+            hrdinove: moji.sort((x, y) => (x.l === 'x') - (y.l === 'x') || x.a[0][1] - y.a[0][1])
+                .map(h => ({ j: h.j, l: h.l, a: h.a })) };
+    }
+
+    function tabulkaRozpadu(hrdinove) {
+        const ven = el('div'), hl = el('div', { textContent: 'Rozpadající se artefakty' }), tab = el('table');
+        hl.style.cssText = 'color:#ffcc66;margin-bottom:4px';
+        tab.style.cssText = 'border-collapse:collapse;white-space:nowrap';
+        hrdinove.forEach(h => h.a.forEach((x, i) => {
+            const tr = tab.insertRow();
+            const bunka = (text, barva, zarovnani) => {
+                const td = tr.insertCell();
+                td.textContent = text;
+                td.style.cssText = 'padding:1px 6px;text-align:' + zarovnani + ';color:' + barva;
+            };
+            bunka(i ? '' : h.j, '#dddddd', 'left');
+            bunka(i ? '' : h.l === 'x' ? 'v pekle' : 'liga ' + h.l, h.l === 'x' ? '#999999' : '#dddddd', 'left');
+            bunka(x[0] + (x[2] ? '' : ' (neoblečený)'), x[2] ? '#dddddd' : '#999999', 'left');
+            bunka(x[1] + ' %', x[1] <= ROZPAD_CERVENA ? '#ff6655' : '#ffaa33', 'right');
+        }));
+        ven.append(hl, tab);
+        return ven;
+    }
+
+    async function ctiSeznamHrdinu() {
+        const stavy0 = cti(K_STAVY, {}), z0 = cti(K_HRDINOVE, {});
+        const idHrace = {};
+        cti(K_UCTY, []).filter(u => !u.cizi).forEach(u => { const p = (stavy0[u.id] || {}).idHrace; if (p) idHrace[p] = u.id; });
+        const hraci = Object.keys(idHrace), idUctu = hraci.map(p => idHrace[p]).sort();
+        if (!hraci.length) return false;
+        if (z0.kdy && Date.now() - z0.kdy < HRDINOVE_PO && JSON.stringify(z0.ptano) === JSON.stringify(idUctu)) return false;
+
+        pis(K_HRDINOVE, Object.assign(z0, { kdy: Date.now(), ptano: idUctu }));
+        let a = null;
+        try { a = JSON.parse(await stahniText('/heroes_api.asp?p=' + hraci.join('-'), null, true)); } catch (e) {  }
+
+        if (!Array.isArray(a) || !a.length || !a.every(h => h && h.id && h.id_player != null)) return false;
+        if (API) await obnovPamet();
+        const z = cti(K_HRDINOVE, {}), stary = z.seznam || {}, znal = z.ucty || [], novy = {}, log = z.log || [];
+        a.forEach(h => {
+            const u = idHrace[h.id_player], s = stary[h.id];
+            if (!u) return;
+            novy[h.id] = Object.assign({}, s, { j: String(h.name || ''), u, l: String(h.league || 'x') });
+
+            const odkud = s && idUctu.includes(s.u) ? s.u : null;
+            if (odkud !== u && znal.includes(u)) log.push({ t: Date.now(), j: novy[h.id].j, z: odkud, do: u });
+        });
+        Object.keys(stary).forEach(k => {
+            if (!novy[k] && idUctu.includes(stary[k].u)) log.push({ t: Date.now(), j: stary[k].j, z: stary[k].u, do: null });
+        });
+        z.seznam = novy;
+        z.ucty = idUctu;
+        z.log = log.filter(x => x.t > Date.now() - 90 * 864e5);
+        pis(K_HRDINOVE, z);
+        const st = cti(K_STAVY, {});
+        idUctu.forEach(id => {
+            const kolik = Object.keys(novy).filter(k => novy[k].u === id).length;
+            ulozHrdiny(id, kolik);
+
+            if (st[id]) st[id].hrdinu = kolik;
+        });
+        pis(K_STAVY, st);
+        return true;
+    }
+
+    function tabulkaZmenHrdinu(log, nadpis) {
+        const jmena = {};
+        cti(K_UCTY, []).forEach(u => { jmena[u.id] = u.jmeno; });
+        const ven = el('div'), hl = el('div', { textContent: nadpis }), tab = el('table');
+        hl.style.cssText = 'color:#ffcc66;margin-bottom:4px';
+        tab.style.cssText = 'border-collapse:collapse;white-space:nowrap';
+        log.slice(-20).reverse().forEach(x => {
+            const d = new Date(x.t), tr = tab.insertRow(), kde = id => jmena[id] || 'smazaný účet';
+            [d.getDate() + '. ' + (d.getMonth() + 1) + '.', x.j,
+                x.z && x.do ? kde(x.z) + ' \u2192 ' + kde(x.do) : x.do ? 'přibyl: ' + kde(x.do) : 'zmizel: ' + kde(x.z)]
+                .forEach(text => { const td = tr.insertCell(); td.textContent = text; td.style.padding = '1px 6px'; });
+            tr.style.color = x.z && x.do ? '#dddddd' : x.do ? '#88bb88' : '#ff8866';
+        });
+        if (!log.length) tab.insertRow().insertCell().textContent = 'Od začátku sledování nikdo nepřibyl ani nezmizel.';
+        ven.append(hl, tab);
+        return ven;
+    }
+
+    async function naSeznamuHrdinu() {
+        if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r));
+        const cil = document.getElementById('heroes_list');
+        if (!cil) return;
+        const obarvi = () => {
+            const seznam = cti(K_HRDINOVE, {}).seznam || {};
+            [].forEach.call(cil.querySelectorAll('tr'), tr => {
+                const o = tr.querySelector('a[href*="heroes_names.asp?h="]');
+                const m = o && o.getAttribute('href').match(/[?&]h=(\d+)/);
+                if (!m) return;
+                const h = seznam[m[1]], p = rozpadHrdiny(h);
+                const text = p == null ? '' : JSON.stringify(h.a);
+                if ((tr.dataset.deRozpad || '') === text) return;
+                tr.dataset.deRozpad = text;
+                const stare = tr.querySelector('.de_su_rozpad');
+                if (stare) stare.remove();
+                [].forEach.call(tr.cells, td => { td.style.backgroundColor = text ? BARVA_ROZPADU(p) : ''; });
+                if (!text) return;
+
+                const s = el('div', { className: 'de_su_rozpad' });
+                s.style.cssText = 'font-size:11px;white-space:nowrap;margin:0 6px';
+                h.a.forEach(x => {
+                    const d = el('div', { textContent: x[0] + ' ' + x[1] + ' %', title: x[2] ? '' : 'neoblečený' });
+                    d.style.color = x[2] ? '#dddddd' : '#999999';
+                    s.append(d);
+                });
+                if (tr.cells[1]) tr.cells[1].append(s);
+            });
+        };
+        new MutationObserver(obarvi).observe(cil, { childList: true, subtree: true });
+        obarvi();
+        if (uklada && await ctiArtefakty()) obarvi();
+    }
+
+    if (/\/heroes\.asp$/i.test(location.pathname)) { naSeznamuHrdinu(); return; }
+
     if (/\/lista_informace\.asp$/i.test(location.pathname)) { sber(); return; }
 
     if (/\/magie\.asp$/i.test(location.pathname)) { naMagii(); return; }
@@ -592,6 +769,13 @@
         return fmt(s[k]);
     }
 
+    function vPekleBunka(td, s) {
+        td.style.color = '#999999';
+        if (!s.posledniLiga) return;
+        td.append(el('div', { className: 'de_su_posledni_liga', textContent: '(' + s.posledniLiga + ')' }));
+        td.title = 'Naposledy v lize ' + s.posledniLiga;
+    }
+
     const SLOUPCE2 = [
         ['nick', 'Jméno', 'Jméno ve hře (doplní se po přihlášení)'],
         ['aliance', 'Aliance', 'Doplní se ze hry'],
@@ -680,7 +864,7 @@
 
     const odehranoDnes = (zaskrt, id, s) => {
         const z = (zaskrt || {})[id] || {}, r = rozvrhUctu(s);
-        if (!z.odehrano) return false;
+        if (!z.odehrano || (s && s.mimoLigu)) return false;
         return r && z.t ? dalsiPrepocet(r, z.t) > Date.now() : z.odehrano === dnesKlic();
     };
 
@@ -791,6 +975,13 @@
         if (zs[id]) { delete zs[id]; pis(K_ZASKRT, zs); }
         const hi = historie();
         if (hi[id]) { delete hi[id]; pis(K_HISTORIE, hi); }
+        const hr = cti(K_HRDINOVE, null);
+        if (hr && hr.seznam) {
+            Object.keys(hr.seznam).forEach(k => { if (hr.seznam[k].u === id) delete hr.seznam[k]; });
+            hr.ucty = (hr.ucty || []).filter(x => x !== id);
+            hr.log = (hr.log || []).filter(x => x.z !== id && x.do !== id);
+            pis(K_HRDINOVE, hr);
+        }
         const pr = cti(K_PRIHLASENI, null);
         if (pr && pr.id === id) smaz(K_PRIHLASENI);
         vykresliUcty();
@@ -948,9 +1139,9 @@
 
     let nakresleno = '';
     function otisk() {
-        const st = cti(K_STAVY, {}), zs = cti(K_ZASKRT, {});
+        const st = cti(K_STAVY, {}), zs = cti(K_ZASKRT, {}), hr = cti(K_HRDINOVE, {});
         return JSON.stringify([dnesKlic(), [K_UCTY, K_STAVY, K_ZASKRT, K_PRIHLASENI, K_SBER, K_HISTORIE].map(k => cti(k, null)),
-            ucty.map(u => [odehranoDnes(zs, u.id, st[u.id]), stareUdaje(st[u.id] || {})])]);
+            ucty.map(u => [odehranoDnes(zs, u.id, st[u.id]), stareUdaje(st[u.id] || {}), rozpadUctu(hr.seznam, u.id)]), hr.log || []]);
     }
 
     let loginOtevreny = false;
@@ -975,7 +1166,7 @@
         nakresleno = otisk();
         sbalLogin();
 
-        const p = cti(K_PRIHLASENI, null), stavy = cti(K_STAVY, {}), zaskrt = cti(K_ZASKRT, {});
+        const p = cti(K_PRIHLASENI, null), stavy = cti(K_STAVY, {}), zaskrt = cti(K_ZASKRT, {}), hrdinove = cti(K_HRDINOVE, {});
         hlidejPrepocet(zaskrt, stavy);
         const stavLig = stavyLig();
         tabulka.textContent = '';
@@ -1053,7 +1244,7 @@
                 td.textContent = hodnota(s, k);
 
                 if (k === 'liga') {
-                    if (s.mimoLigu) td.style.color = '#999999';
+                    if (s.mimoLigu) vPekleBunka(td, s);
                     else if (s.liga != null && s.liga !== '') {
                         td.style.fontSize = '14px';
                         td.style.fontWeight = 'bold';
@@ -1089,11 +1280,22 @@
                         td.textContent = '';
                         td.append(odkazHrdinu([s.idHrace], String(s.hrdinu), 'Seznam hrdinů účtu ' + u.jmeno));
                     }
-                    const zm = zmenaHrdinu(u.id, 90);
+                    const zm = zmenaHrdinu(u.id, 7);
                     if (zm) {
-                        const z = el('span', { textContent: ' ' + znamenko(zm), title: 'Změna za 90 dní' });
+                        const z = el('span', { textContent: ' ' + znamenko(zm), title: 'Změna za 7 dní' });
                         z.style.cssText = 'font-weight:normal;color:' + (zm < 0 ? '#ff8866' : '#88bb88');
                         td.append(z);
+                    }
+
+                    const roz = rozpadUctu(hrdinove.seznam, u.id);
+                    if (roz.min != null) {
+                        td.classList.add('de_su_rozpad');
+                        td.style.setProperty('background-color', BARVA_ROZPADU(roz.min), 'important');
+                    }
+                    if (roz.hrdinove.length) {
+
+                        [].forEach.call(td.querySelectorAll('[title]'), x => x.removeAttribute('title'));
+                        sBublinou(td, () => tabulkaRozpadu(roz.hrdinove));
                     }
                 }
             });
@@ -1110,6 +1312,11 @@
 
                     vykresliUcty();
                 };
+                if (s.mimoLigu) {
+                    ch.disabled = true;
+                    ch.style.opacity = '0.35';
+                    ch.title = 'Účet je v pekle, není co odehrát';
+                }
                 td.append(ch);
             });
             const po = tr.insertCell();
@@ -1129,7 +1336,7 @@
 
             if (odehranoDnes(zaskrt, u.id, s)) {
                 tr.classList.add('de_su_odehrany');
-                [].forEach.call(tr.cells, td => { td.style.backgroundColor = PODKLAD_ODEHRANO; });
+                [].forEach.call(tr.cells, td => { if (!td.classList.contains('de_su_rozpad')) td.style.backgroundColor = PODKLAD_ODEHRANO; });
             }
         });
         if (upravuji === '' && !upravujiCizi) radekUprav(tb, null);
@@ -1207,7 +1414,22 @@
             cis2.append(ids.length
                 ? odkazHrdinu(ids, String(soucet), 'Seznam hrdinů všech účtů v jedné stránce')
                 : String(soucet));
+
+            const zmeny = ucty2.map(u => zmenaHrdinu(u.id, 90)).filter(x => x != null);
+            const zmena = zmeny.reduce((s2, x) => s2 + x, 0);
+            if (zmeny.length) {
+                const z = el('span', { textContent: ' ' + (znamenko(zmena) || '\u00b10'), title: 'Změna za 90 dní' });
+                z.style.color = zmena < 0 ? '#ff8866' : zmena ? '#88bb88' : '#999999';
+                cis2.append(z);
+            }
             hr.append(cis2);
+
+            const log = cti(K_HRDINOVE, {}).log;
+            if (log) {
+                [hr].concat([].slice.call(hr.querySelectorAll('[title]'))).forEach(x => x.removeAttribute('title'));
+                sBublinou(hr, () => tabulkaZmenHrdinu(log, 'Hrdinové všech účtů: ' + soucet +
+                    ', za posledních 90 dní ' + (znamenko(zmena) || '±0')));
+            }
         }
     }
 
@@ -1311,7 +1533,7 @@
                 const td = tr.insertCell();
                 td.className = 'de_su2_' + k;
                 td.textContent = hodnota2(u, s, k);
-                if (k === 'liga' && s.mimoLigu) td.style.color = '#999999';
+                if (k === 'liga' && s.mimoLigu) vPekleBunka(td, s);
             });
             const kd = tr.insertCell();
             kd.className = 'de_su_kdy2';
@@ -1407,13 +1629,26 @@
         if (otisk() !== nakresleno) vykresliUcty();
     };
     const obnovPoNavratu = () => obnovPamet().then(poNavratu);
-    window.addEventListener('focus', () => { if (API) obnovPoNavratu(); else poNavratu(); });
+
+    let hrdiniBezi = false;
+    async function obnovHrdiny() {
+        const d = new Date();
+        if (!tabulka || !uklada || hrdiniBezi || (d.getHours() === 0 && d.getMinutes() < 5)) return;
+        hrdiniBezi = true;
+        try {
+            const novi = await ctiSeznamHrdinu();
+            if (!(await ctiArtefakty()) && !novi) return;
+            const a = document.activeElement;
+            if (!(a && /^(text|password)$/.test(a.type) && [tabulka, tabulka2].some(t => t && t.contains(a)))) poNavratu();
+        } finally { hrdiniBezi = false; }
+    }
+    window.addEventListener('focus', () => { (API ? obnovPoNavratu() : Promise.resolve(poNavratu())).then(obnovHrdiny); });
 
     window.addEventListener('pageshow', e => {
         if (!e.persisted) return;
 
         document.querySelectorAll('form.de_su_odeslani').forEach(f => f.remove());
-        if (API) obnovPoNavratu(); else poNavratu();
+        (API ? obnovPoNavratu() : Promise.resolve(poNavratu())).then(obnovHrdiny);
     });
 
     function prihlas(id) {
@@ -1463,6 +1698,7 @@
         hlasUcty('Načítání účtů skončilo dřív, zbývalo ' + zbytekFronty.zbyva.length + ' z ' + zbytekFronty.celkem + '. Zkus to znovu.', '#fc6');
     }
     if (!uklada) hlasUcty(NEUKLADA, '#f66');
+    obnovHrdiny();
 
     function hlasSber(text, ok) { pis(K_SBER, { t: Date.now(), text, ok: !!ok }); }
 
@@ -1604,9 +1840,9 @@
         return novy;
     }
 
-    async function stahniText(url, konec) {
+    async function stahniText(url, konec, bezPrihlaseni) {
         try {
-            const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+            const r = await fetch(url, { credentials: bezPrihlaseni ? 'omit' : 'same-origin', cache: 'no-store' });
             if (!r.ok) return null;
             const dek = new TextDecoder('windows-1250');
             if (!konec || !r.body || !r.body.getReader) return dek.decode(await r.arrayBuffer());
@@ -1829,7 +2065,8 @@
         let popis;
         if (mimo) {
 
-            zapisStav(u.id, { vladce, nick: vladce, idHrace, mimoLigu: true, posta: prectiPostu(document), komentar: 0 },
+            zapisStav(u.id, { vladce, nick: vladce, idHrace, mimoLigu: true, posledniLiga: stary.liga || null,
+                posta: prectiPostu(document), komentar: 0 },
                 ['liga', 'den'].concat(ZE_HRY));
             popis = 'v pekle';
         } else {

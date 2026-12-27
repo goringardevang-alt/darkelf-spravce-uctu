@@ -54,8 +54,9 @@ U **Země** je počet zemí a za ním změna proti včerejšku; po najetí myš�
 i pořadí v lize a jeho změna. Tohle hra píše jen do lišty, nikam jinam — takže u účtu, kam se
 jen přihlásíš tlačítkem „Načíst data", zůstane buňka prázdná a vyplní se, až do té hry vlezeš.
 
-U **DEků** je za číslem ještě změna za posledních 30 dní a u **Hrdinů** za posledních 90 dní.
-V záhlaví obou sloupců je součet za všechny účty. Podrobnosti v kapitole 10.
+U **DEků** je za číslem ještě změna za posledních 30 dní a u **Hrdinů** za posledních 7 dní.
+Zbarvená buňka **Hrdinové** znamená rozpadající se artefakt (kapitola 11). V záhlaví obou sloupců je
+součet za všechny účty. Podrobnosti v kapitole 10.
 
 **Barvy řádků:**
 - **zelená**: nová liga (na obrázku Belegar II v 2C),
@@ -109,6 +110,9 @@ Jméno účtu se tu nemění. Na přejmenování účet smaž a přidej znovu.
 **▾** je zase schová. Skript si
 pamatuje, jak to bylo naposledy. V úpravách (✎) jsou vidět vždycky, aby šly přeřadit.
 
+Pod „v pekle" je v závorce **liga, ve které účet byl naposledy**. Pamatuje si ji skript, takže u účtů,
+které spadly do pekla před verzí 1.59, chybí. **Odehráno** je u účtu v pekle zamčené.
+
 ## 6. Další účty
 
 ![Další účty](obrazky/dalsi-ucty.png)
@@ -156,7 +160,9 @@ Co do schovaných herních políček mezitím vyplnil Chrome, neplatí, a uloži
 - **po přihlášení** (stránka hned po přihlášení): liga, den, vládce, DEky, služby, hrdinové,
   pošta, komentáře k lize, a když účet v lize hraje, i zlato, mana, kola, aliance, SK a kouzla,
 - **ve hře** z horní lišty: zlato, mana, kola a pošta při každé změně. DEky, služby a hrdinové
-  jednou po vstupu do hry, SK a kouzla, kdykoli otevřeš Magii.
+  jednou po vstupu do hry, SK a kouzla, kdykoli otevřeš Magii,
+- **na seznamu lig**: počty hrdinů všech tvých účtů nejvýš jednou za půl hodiny a stav jejich artefaktů
+  jednou denně (kapitola 11). Skript se kvůli tomu nikam nepřihlašuje.
 
 Když se ze hry vrátíš na seznam lig (i tlačítkem Zpět), tabulka se překreslí s čerstvými údaji.
 Stránka se přitom znovu nenačítá.
@@ -188,10 +194,10 @@ poznat nedá, nezapíše se nic. Stejně tak se nic nezapíše, když ligu jen *
 ![Historie DEků a změna počtu hrdinů](obrazky/historie.png)
 
 1. **DEky**: kolik jich účet má a za tím **změna za posledních 30 dní**.
-2. **Hrdinové**: počet a **změna za posledních 90 dní**. Kliknutím na číslo se otevře seznam
+2. **Hrdinové**: počet a **změna za posledních 7 dní**. Kliknutím na číslo se otevře seznam
    hrdinů toho účtu.
 3. **Součet DEků za všechny účty** a změna za 30 dní; chová se stejně jako buňka v řádku.
-4. **Součet hrdinů za všechny účty**. Kliknutím se otevře seznam hrdinů všech účtů najednou.
+4. **Součet hrdinů za všechny účty** a změna za 90 dní. Kliknutím se otevře seznam hrdinů všech účtů najednou.
 5. **Rozpis po měsících za poslední rok**, vyjede po najetí myší na kterékoli číslo DEků.
 
 ### DEky: kam se poděly
@@ -226,13 +232,34 @@ o tom dobře vědět.
 
 ### Hrdinové: kolik jich přibylo nebo ubylo
 
-Za počtem hrdinů je **změna za posledních 90 dní**. Hodí se, když hrdiny půjčuješ — poznáš,
+Za počtem hrdinů účtu je **změna za posledních 7 dní**, u součtu v záhlaví **za 90 dní**. Hodí se, když hrdiny půjčuješ — poznáš,
 že se ti nějaký nevrátil, nebo že ti naopak přebývá.
 
 Tady žádná herní historie neexistuje, takže si skript **sám zapisuje počet jednou denně**.
 Změna se proto začne plnit až od chvíle, kdy skript nainstaluješ, a prvních 90 dní bude
 nepřesná. Zpětně to dohnat nejde.
 
+Po najetí myší na **součet** vyjede tabulka, **který hrdina** přibyl, zmizel nebo se přesunul mezi
+tvými účty, a kdy. Přesun mezi vlastními účty součet nezmění.
+
 **Kliknutím na počet hrdinů** se otevře seznam hrdinů toho účtu, **kliknutím na součet
 v záhlaví** seznam hrdinů všech tvých účtů v jedné stránce. Je to herní stránka
-`heroes.asp`, skript na ní nic nemění.
+`heroes.asp`. Skript na ní jen obarví hrdiny, kterým se rozpadá artefakt (kapitola 11).
+
+## 11. Rozpadající se artefakty
+
+![Rozpadající se artefakty](obrazky/artefakty.png)
+
+Artefakty se v lize každý den poškodí o 1 % (v akčních ligách rychleji) a rozpadlý už opravit nejde.
+Skript proto barví buňku **Hrdinové**, když některému hrdinovi **v lize** něco dochází:
+
+1. **červená**: nejhorší kus má 3 % nebo méně,
+2. **oranžová**: nejhorší kus má 5 nebo 4 %,
+3. **tabulka** po najetí myší: hrdina, kde je, artefakt a jeho stav. Neoblečené kusy jsou šedě.
+
+Hrdinové **v pekle** jsou v tabulce taky, ale buňku nebarví: v pekle se artefakty nepoškozují.
+
+Když na počet hrdinů klikneš, má takový hrdina na herní stránce obarvený řádek a pod jménem
+napsané, které kusy to jsou. Tam jsou obarvení i hrdinové v pekle.
+
+Po opravě barva zmizí, až se na seznam lig vrátíš, nejdřív ale dvě minuty po posledním čtení.

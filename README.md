@@ -34,14 +34,14 @@ pod „Check for updates".
 
 | Sloupec | Co znamená |
 |---------|------------|
-| Liga, Den | kde účet hraje; číslo ligy je větší, ať je vidět na první pohled. Účet mimo ligu je **v pekle** |
+| Liga, Den | kde účet hraje; číslo ligy je větší, ať je vidět na první pohled. Účet mimo ligu je **v pekle** a pod tím je liga, ve které byl naposledy |
 | Země | počet zemí a změna proti včerejšku; v tooltipu i pořadí v lize. Čte se z lišty hry, takže se vyplní, až na ten účet vlezeš — po pouhém přihlášení ne |
 | Kola | odehraná / celková kola, jako v liště hry |
 | Zlato, Mana | stav pokladny |
 | DEky | DE-kredity vládce a změna za posledních 30 dní. Najetím myší vyjede tabulka pohybů po měsících za poslední rok |
 | Služby | koupené služby jako malé ikonky; najetím myší název a platnost. Když službě zbývá 28 dní a méně, má oranžový rámeček, při 14 dnech a méně červený |
-| Hrdinové | počet hrdinů, i těch v pekle, a změna za posledních 90 dní. Kliknutím na číslo se otevře seznam hrdinů toho účtu, kliknutím na součet v záhlaví seznam za všechny účty najednou |
-| Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané. Odškrtne se s příštím přepočtem ligy: běžně o půlnoci, v akční lize nejpozději za čtvrt hodiny a v lize, která nehraje o víkendu, vydrží od pátku do pondělí |
+| Hrdinové | počet hrdinů, i těch v pekle, a změna za posledních 7 dní. Buňka **zoranžoví**, když má artefakt některého hrdiny v lize 5 nebo 4 %, a **zčervená** od 3 % níž; po najetí myší tabulka, co se komu rozpadá. Kliknutím na číslo se otevře seznam hrdinů toho účtu, kliknutím na součet v záhlaví seznam za všechny účty najednou |
+| Odehráno | zaškrtáváš sám; odehraný řádek zezelená a sjede pod neodehrané. Odškrtne se s příštím přepočtem ligy: běžně o půlnoci, v akční lize nejpozději za čtvrt hodiny a v lize, která nehraje o víkendu, vydrží od pátku do pondělí. U účtu v pekle je zamčené |
 | Pošta | obálka a počet nepřečtených zpráv; vedle ní ikona, když k lize za posledních 24 hodin přibyl komentář |
 | Stav k | kdy se údaje naposledy přečetly |
 
@@ -56,7 +56,8 @@ opravy artefaktů), **ze hry** (výherní kupóny, zásluhy, přínos pro hru), 
 a vrácené příhozy dohromady),
 **koupeno** (platby z banky, tedy to, cos opravdu zaplatil), **mezi účty** (převody mezi tvými
 vlastními účty) a **s ostatními** (převody od cizích vládců a k nim). Poslední řádek je součet za celé
-období.
+období. U hrdinů je vedle součtu změna za 90 dní a po najetí myší tabulka, který hrdina přibyl,
+zmizel nebo se přesunul mezi tvými účty.
 
 ## Použití
 
@@ -81,12 +82,14 @@ období.
 ## Odkud bere údaje
 
 Údaje se zapíšou, když se přihlásíš (na stránce hned po přihlášení) a když hraješ (z horní
-lišty hry). Skript čte jen stránky celého účtu nebo vládce:
+lišty hry). Počty hrdinů a stav jejich artefaktů se čtou i přímo na seznamu lig, pro všechny účty
+naráz a bez přihlašování. Skript čte jen stránky celého účtu nebo vládce:
 
 - stránku po přihlášení (liga, den, vládce, komentáře k lize),
 - horní lištu hry (zlato, mana, kola, pošta),
 - `sluzby/sluzby.asp` a `sluzby/sluzby_prehled.asp` (DE-kredity, koupené služby a historie pohybů DE-kreditů),
-- `heroes_api.asp` (počet hrdinů), `magie.asp` (síla kouzla a limit kouzel), `aliance.asp` (aliance).
+- `heroes_api.asp` (hrdinové), `artefacts_list.asp` (stav artefaktů tvých hrdinů),
+  `magie.asp` (síla kouzla a limit kouzel), `aliance.asp` (aliance).
 
 **Stránky jednotlivých zemí nikdy neotevírá**, takže ti nepřepne „aktuální zem" ve hře
 a nákup ani útok neskončí v jiné zemi. **Poštu neotevírá**: počet zpráv čte z obálky v liště,
@@ -97,6 +100,8 @@ takže se ti nic „nepřečte".
 čtení účtu se proto stáhne zhruba **půl megabajtu**, pak asi **150 kB denně na účet** — čte se
 nejvýš jednou za 20 hodin (dřív jen tehdy, když stav DEků nesedí s posledním pohybem) a vždycky jen po poslední už známý záznam. Na mobilních datech
 to stojí za zmínku.
+
+U **artefaktů** se stahuje asi 10 kB na hrdinu, jednou denně; častěji jen u hrdinů s kusem na 15 % a níž.
 
 **Co skript sám odesílá:** jen přihlášení. Udělá to po kliknutí na „Přihlásit" a v řetězu
 „Načíst data", stejným formulářem jako hra. Na přestupu do nové ligy jen předvyplní účet,
