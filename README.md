@@ -76,7 +76,9 @@ zmizel nebo se přesunul mezi tvými účty.
   Má hvězdičku pro oblíbené a filtr textem i podle ligy. Do „Načíst data" nepatří, údaje
   se zapíšou, jen když se na ten účet přihlásíš.
 
-**Na telefonu** je herní přihlášení sbalené pod tlačítkem **Přihlásit ručně**, pokud má aspoň jeden
+- **Změnit účet**: ve hře v horní nabídce vedle odhlášení, vrátí tě rovnou na seznam lig s tabulkou.
+
+**Na telefonu** (hru samotnou tam upraví [Mobilní hra](https://github.com/goringardevang-alt/darkelf-mobilni-hra)) je herní přihlášení sbalené pod tlačítkem **Přihlásit ručně**, pokud má aspoň jeden
 účet uložené heslo. Políčko Jméno se tam samo nevybírá, takže nevyskakuje nabídka hesel.
 
 ## Odkud bere údaje

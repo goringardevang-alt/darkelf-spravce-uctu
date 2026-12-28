@@ -89,6 +89,9 @@ přihlášený **posledním** účtem. Na ten původní se nevrací, přihlas si
 Když řetěz přerušíš (Zpět, zavřená karta), sám se znovu nerozjede. Tabulka jen ohlásí,
 kolik účtů zbývalo.
 
+**Změnit účet** je ve hře v horní nabídce hned před odhlášením. Vrátí tě na seznam lig s tabulkou účtů.
+Neodhlašuje, takže tě ostatní můžou ještě chvíli vidět přihlášeného. Obrázková podoba nabídky ho nemá.
+
 ## 4. Úpravy a pořadí
 
 ![Hromadné úpravy](obrazky/upravy.png)

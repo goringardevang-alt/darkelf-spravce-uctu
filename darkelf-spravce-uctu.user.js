@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dark Elf - Správce účtů (veřejná verze)
 // @namespace    https://github.com/goringardevang-alt/darkelf-spravce-uctu
-// @version      1.60
+// @version      1.62
 // @description  Všechny tvé účty darkelf.cz na jednom místě: na stránce se seznamem lig tabulka s ligou, dnem, koly, zlatem, manou, DE-kredity, službami, hrdiny a poštou a přihlášení jedním kliknutím. Hesla ukládá ČITELNĚ do úložiště rozšíření.
 // @author       Gorin & Claude
 // @match        https://www.darkelf.cz/*
@@ -20,7 +20,7 @@
 // ==/UserScript==
 
 // ─────────────────────────────────────────────────────────────
-// Dark Elf - Správce účtů v1.60
+// Dark Elf - Správce účtů v1.62
 //
 // Sestavený soubor — needituj ho, po aktualizaci by se změny ztratily.
 // Chyba nebo nápad: https://github.com/goringardevang-alt/darkelf-spravce-uctu/issues
@@ -595,6 +595,28 @@
         if (uklada && await ctiArtefakty()) obarvi();
     }
 
+    function zmenitUcet() {
+        const pridej = () => {
+            const ven = document.querySelector('.r_nav a[href*="odlogovat.asp"]');
+            if (!ven || document.querySelector('.de_su_zmenit')) return;
+            const a = document.createElement('a');
+            a.className = 'de_su_zmenit';
+            a.href = '/ligy.asp';
+            a.target = '_top';
+            a.title = 'Změnit účet: přejde na seznam lig s tabulkou účtů';
+
+            a.innerHTML = '<svg width="30" height="30" viewBox="0 0 30 30" style="vertical-align:middle" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+                ['stroke="#000" stroke-width="5"', 'stroke="currentColor" stroke-width="2.6"'].map(s =>
+                    '<g ' + s + '><circle cx="15" cy="10.5" r="3.6"/><path d="M8.5 21.5c0-4.5 3-6.5 6.5-6.5s6.5 2 6.5 6.5"/><path d="M3.5 13A12 12 0 0 1 9 4.5M9.5 8.5V4H5M26.5 17A12 12 0 0 1 21 25.5M20.5 21.5V26H25"/></g>').join('') + '</svg>';
+            const st = document.createElement('style');
+            st.textContent = '.r_nav a.de_su_zmenit{flex-grow:1;margin-top:-4px}.de_su_zmenit svg{color:#893a14}.de_su_zmenit:hover svg{color:#d06a2a}';
+            document.head.append(st);
+            ven.before(a);
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pridej); else pridej();
+    }
+
+    if (/\/Lista_Horni\.asp$/i.test(location.pathname)) { zmenitUcet(); return; }
     if (/\/heroes\.asp$/i.test(location.pathname)) { naSeznamuHrdinu(); return; }
 
     if (/\/lista_informace\.asp$/i.test(location.pathname)) { sber(); return; }
@@ -628,6 +650,10 @@
         box.style.cssText = 'position:fixed;right:10px;top:10px;z-index:99999;background:#400000;' +
             'border:2px solid #900000;border-radius:4px;padding:8px 12px;color:#dddddd;' +
             'font:12px Verdana,sans-serif;max-width:340px;box-shadow:0 2px 8px rgba(0,0,0,.6)';
+
+        if (matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches) {
+            box.style.cssText += ';top:auto;left:8px;right:8px;bottom:8px;max-width:none;font-size:13px;text-align:left';
+        }
         const st = document.createElement('style');
         st.textContent = '@keyframes de_su_tocit{to{transform:rotate(360deg)}}' +
             '#de_su_nacitani .de_su_kol{display:inline-block;width:12px;height:12px;margin-right:8px;' +
@@ -2054,7 +2080,12 @@
         if (jePozorovatel(vladce)) return;
 
         const pr = cti(K_PRIHLASENI, null);
-        const u = pr && pr.id && Date.now() - pr.t < 5 * 60e3 ? cti(K_UCTY, []).find(x => x.id === pr.id) : null;
+        const nedavny = pr && pr.id && Date.now() - pr.t < 5 * 60e3 ? cti(K_UCTY, []).find(x => x.id === pr.id) : null;
+
+        const stavy0 = cti(K_STAVY, {}), idU = x => String((stavy0[x.id] || {}).idHrace || '');
+        const podleId = idHrace ? cti(K_UCTY, []).filter(x => idU(x) === idHrace) : [];
+        const u = nedavny && (!idHrace || !idU(nedavny) || idU(nedavny) === idHrace) ? nedavny
+            : podleId.length === 1 ? podleId[0] : nedavny;
         if (!u) {
             hlasSber('Po přihlášení (vládce ' + vladce + ') nevím, který účet to je: přihlášení nešlo přes tabulku ani herní formulář na ligy.asp, nebo ten účet v tabulce není.');
             return;
